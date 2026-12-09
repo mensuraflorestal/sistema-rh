@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Colaborador } from '@/types/colaborador';
+import { normalizarPossuiDeficiencia } from '@/lib/colaborador';
 import { StatusBadge } from './StatusBadge';
 import {
   X,
@@ -399,7 +400,9 @@ export function ModalColaborador({ colaborador: colaboradorBase, aoFechar, aoEdi
                 <div className="col-span-2">
                   <span className="text-xs text-slate-500 block">PCD / Deficiência</span>
                   <span className="font-medium text-slate-900">
-                    {colaborador.possui_deficiencia ? `Sim: ${colaborador.descricao_deficiencia || 'Não especificada'}` : 'Não'}
+                    {normalizarPossuiDeficiencia(colaborador.possui_deficiencia)
+                      ? `Sim: ${colaborador.descricao_deficiencia || 'Não especificada'}`
+                      : 'Não'}
                   </span>
                 </div>
               </div>

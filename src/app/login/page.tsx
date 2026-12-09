@@ -2,24 +2,24 @@
 
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { loginComEmail } from '@/services/authService';
+import { loginComEmail, ErroAcessoNegado } from '@/services/authService';
 import { useAuth } from '@/contexts/AuthContext';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 
 export default function LoginPage() {
-  const { user, carregando: authCarregando } = useAuth();
+  const { user, perfil, carregando: authCarregando } = useAuth();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
-    if (!authCarregando && user) {
+    if (!authCarregando && user && perfil) {
       window.location.replace('/');
     }
-  }, [user, authCarregando]);
+  }, [user, perfil, authCarregando]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -29,14 +29,18 @@ export default function LoginPage() {
     try {
       await loginComEmail(email, senha);
       window.location.replace('/');
-    } catch {
-      setErro('Credenciais inválidas. Verifique seu e-mail e senha.');
+    } catch (err) {
+      if (err instanceof ErroAcessoNegado) {
+        setErro(err.message);
+      } else {
+        setErro('Credenciais inválidas. Verifique seu e-mail e senha.');
+      }
       setSalvando(false);
     }
   }
 
   // Enquanto a sessão está a ser lida pelo IndexedDB, bloqueia o ecrã inteiro.
-  if (authCarregando || user) {
+  if (authCarregando || (user && perfil)) {
     return (
       <main className="min-h-screen w-full flex items-center justify-center bg-slate-50">
         <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />

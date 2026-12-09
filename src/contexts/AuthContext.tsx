@@ -5,6 +5,8 @@ import { User } from 'firebase/auth';
 import { UsuarioSistema, PerfilUsuario } from '@/types/usuario';
 import { monitorarSessaoComPerfil, logout as authLogout } from '@/services/authService';
 import { limparCacheColaboradores } from '@/services/colaboradoresService';
+import { limparCacheCargos } from '@/services/cargosService';
+import { limparCacheParametros } from '@/services/parametrosService';
 
 interface AuthContextType {
   user: User | null;
@@ -43,6 +45,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const uidAtual = currentUser?.uid ?? null;
       if (uidAtual !== uidAnterior.current) {
         limparCacheColaboradores();
+        limparCacheCargos();
+        limparCacheParametros();
         uidAnterior.current = uidAtual;
       }
       setUser(currentUser);
@@ -58,6 +62,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     limparCacheColaboradores();
+    limparCacheCargos();
+    limparCacheParametros();
     await authLogout();
     setUser(null);
     setPerfil(null);

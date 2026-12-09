@@ -1,8 +1,12 @@
 import { db } from './firebase';
-import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc, deleteField } from 'firebase/firestore';
 import { Cargo } from '@/types/cargo';
 
 let cacheCargos: Cargo[] | null = null;
+
+export function limparCacheCargos(): void {
+  cacheCargos = null;
+}
 
 export async function listarCargos(forcarAtualizacao = false): Promise<Cargo[]> {
   if (cacheCargos && !forcarAtualizacao) {
@@ -32,10 +36,13 @@ export async function salvarCargo(dados: Partial<Cargo> & { id?: string | number
     descricao: dados.descricao || '',
   };
 
-  // 1. Remove rigorosamente qualquer chave que tenha valor 'undefined'
-  const dadosParaFirestore = Object.fromEntries(
-    Object.entries(cargoCompleto).filter(([_, v]) => v !== undefined)
+  // 1. Remove chaves undefined e apaga salario_base explicitamente se foi limpo
+  const dadosParaFirestore: Record<string, unknown> = Object.fromEntries(
+    Object.entries(cargoCompleto).filter(([, v]) => v !== undefined)
   );
+  if (cargoCompleto.salario_base === undefined || Number.isNaN(cargoCompleto.salario_base)) {
+    dadosParaFirestore.salario_base = deleteField();
+  }
 
   // 2. Grava no Firestore com merge ativo
   const docRef = doc(db, 'cargos', idDoc);

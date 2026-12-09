@@ -15,6 +15,7 @@ import {
   cpfValido,
   formatarCpf,
   normalizarCpf,
+  normalizarPossuiDeficiencia,
   normalizarStatus,
 } from '@/lib/colaborador';
 import { salvarFinanceiro, separarFinanceiro } from './financeiroService';
@@ -61,6 +62,9 @@ function mapearColaborador(id: string, dados: Record<string, unknown>): Colabora
     id,
     cpf: formatarCpf(String(dados.cpf || '')),
     status: normalizarStatus(String(dados.status || '')),
+    possui_deficiencia: normalizarPossuiDeficiencia(
+      dados.possui_deficiencia as boolean | string | null | undefined
+    ),
     cargo_id: dados.cargo_id ? String(dados.cargo_id) : undefined,
   };
 }
@@ -130,13 +134,26 @@ export async function salvarColaborador(
     }
   }
 
+  const filialFinal =
+    (dados.matriz_filial !== undefined ? dados.matriz_filial : existente.matriz_filial)?.trim() || '';
+
+  if ((isNovo || dados.matriz_filial !== undefined) && !filialFinal) {
+    throw new ErroCadastroColaborador('Selecione a Unidade / Filial do colaborador.');
+  }
+
   const colaboradorMesclado: Colaborador = {
     ...existente,
     ...dados,
     id: idDocumento,
     nome: dados.nome !== undefined ? dados.nome : existente.nome || '',
     cpf: cpfFinal,
+    matriz_filial: filialFinal || undefined,
     status: normalizarStatus(dados.status || existente.status || 'ATIVO'),
+    possui_deficiencia: normalizarPossuiDeficiencia(
+      dados.possui_deficiencia !== undefined
+        ? dados.possui_deficiencia
+        : existente.possui_deficiencia
+    ),
     cargo_id: (dados.cargo_id !== undefined ? dados.cargo_id : existente.cargo_id) || undefined,
   };
 

@@ -8,7 +8,7 @@ import { Colaborador } from '@/types/colaborador';
 import { Navbar } from '@/components/layout/Navbar';
 import { Card } from '@/components/ui/Card';
 import { 
-  Users, UserCheck, UserX, ArrowRight, 
+  Users, UserCheck, UserX, UserMinus, ArrowRight, 
   CalendarClock, Gift 
 } from 'lucide-react';
 import Link from 'next/link';
@@ -27,7 +27,15 @@ interface AlertaAniversario {
 
 export default function HomePage() {
   const router = useRouter();
-  const { user, carregando: authCarregando, filiaisPermitidas, podeVerTodasFiliais } = useAuth();
+  const {
+    user,
+    perfil,
+    carregando: authCarregando,
+    filiaisPermitidas,
+    podeVerTodasFiliais,
+    temPermissao,
+  } = useAuth();
+  const podeVerCargos = temPermissao(['admin', 'rh_gestor']);
   const [colaboradores, setColaboradores] = useState<Colaborador[]>([]);
   const [carregandoDados, setCarregandoDados] = useState(true);
   const [erroCarga, setErroCarga] = useState('');
@@ -35,6 +43,8 @@ export default function HomePage() {
   const [painel, setPainel] = useState({
     total: 0,
     ativos: 0,
+    ferias: 0,
+    afastados: 0,
     inativos: 0,
     expVencendo: [] as AlertaExperiencia[],
     aniversariantes: [] as AlertaAniversario[],
@@ -46,9 +56,10 @@ export default function HomePage() {
     if (authCarregando) return;
 
     if (!user) {
-      router.push('/login');
+      router.replace('/login');
       return;
     }
+    if (!perfil) return;
 
     let cancelado = false;
 
@@ -75,11 +86,9 @@ export default function HomePage() {
     return () => {
       cancelado = true;
     };
-  }, [user, authCarregando, router, filiaisPermitidas, podeVerTodasFiliais]);
+  }, [user, perfil, authCarregando, router, filiaisPermitidas, podeVerTodasFiliais]);
 
   useEffect(() => {
-    if (colaboradores.length === 0) return;
-
     const hoje = new Date();
     hoje.setHours(0, 0, 0, 0);
 
@@ -91,15 +100,19 @@ export default function HomePage() {
     const nomeMesFormatado = nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1);
 
     let ativos = 0;
+    let ferias = 0;
+    let afastados = 0;
     let inativos = 0;
     const expVencendo: AlertaExperiencia[] = [];
     const aniversariantes: AlertaAniversario[] = [];
 
     colaboradores.forEach((c) => {
       if (c.status === 'INATIVO') inativos++;
-      else if (c.status === 'ATIVO') ativos++;
+      else if (c.status === 'FÉRIAS') ferias++;
+      else if (c.status === 'AFASTADO') afastados++;
+      else ativos++;
 
-      if (c.status !== 'ATIVO') return;
+      if (c.status === 'INATIVO') return;
 
       if (c.data_nascimento) {
         const partes = c.data_nascimento.split('-');
@@ -135,6 +148,8 @@ export default function HomePage() {
     setPainel({
       total: colaboradores.length,
       ativos,
+      ferias,
+      afastados,
       inativos,
       expVencendo,
       aniversariantes,
@@ -178,7 +193,7 @@ export default function HomePage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <Card className="flex items-center gap-4 py-5">
             <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700">
               <Users className="w-6 h-6" />
@@ -196,6 +211,21 @@ export default function HomePage() {
             <div>
               <span className="text-xs font-medium text-emerald-700 uppercase tracking-wider block">Colaboradores Ativos</span>
               <span className="text-2xl font-bold text-slate-900 block mt-0.5">{painel.ativos}</span>
+            </div>
+          </Card>
+
+          <Card className="flex items-center gap-4 py-5 border-l-4 border-l-blue-500">
+            <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
+              <UserMinus className="w-6 h-6" />
+            </div>
+            <div>
+              <span className="text-xs font-medium text-blue-700 uppercase tracking-wider block">Férias / Afastados</span>
+              <span className="text-2xl font-bold text-slate-900 block mt-0.5">
+                {painel.ferias + painel.afastados}
+              </span>
+              <span className="text-[11px] text-slate-500 block">
+                {painel.ferias} férias • {painel.afastados} afast.
+              </span>
             </div>
           </Card>
 
@@ -226,15 +256,17 @@ export default function HomePage() {
               </Card>
             </Link>
 
-            <Link href="/cargos" className="group block">
-              <Card className="hover:border-emerald-500 hover:shadow-md transition-all flex items-center justify-between py-5">
-                <div>
-                  <h3 className="font-semibold text-slate-800 group-hover:text-emerald-700 transition-colors">Estrutura de Cargos</h3>
-                  <p className="text-xs text-slate-500 mt-1">Tabela salarial e jornadas padrão</p>
-                </div>
-                <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-1 transition-all" />
-              </Card>
-            </Link>
+            {podeVerCargos && (
+              <Link href="/cargos" className="group block">
+                <Card className="hover:border-emerald-500 hover:shadow-md transition-all flex items-center justify-between py-5">
+                  <div>
+                    <h3 className="font-semibold text-slate-800 group-hover:text-emerald-700 transition-colors">Estrutura de Cargos</h3>
+                    <p className="text-xs text-slate-500 mt-1">Tabela salarial e jornadas padrão</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-1 transition-all" />
+                </Card>
+              </Link>
+            )}
           </div>
 
           <div className="lg:col-span-2 space-y-4">

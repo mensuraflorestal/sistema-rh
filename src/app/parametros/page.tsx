@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { monitorarSessao } from '@/services/authService';
+import Link from 'next/link';
+import { useAuth } from '@/contexts/AuthContext';
 import { obterParametros, salvarParametros, Parametros } from '@/services/parametrosService';
 import { Navbar } from '@/components/layout/Navbar';
 import { Card } from '@/components/ui/Card';
@@ -14,6 +15,9 @@ type Categoria = keyof Parametros;
 
 export default function ParametrosPage() {
   const router = useRouter();
+  const { user, perfil, carregando: authCarregando, temPermissao } = useAuth();
+  const podeAdministrar = temPermissao(['admin']);
+
   const [parametros, setParametros] = useState<Parametros>({ filiais: [], grupos: [], equipas: [] });
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -21,22 +25,39 @@ export default function ParametrosPage() {
   const [novoItem, setNovoItem] = useState<{ [key in Categoria]: string }>({ filiais: '', grupos: '', equipas: '' });
 
   useEffect(() => {
-    const unsubscribe = monitorarSessao(async (user) => {
-      if (!user) return router.push('/login');
-      try {
-        const dados = await obterParametros(true);
-        setParametros(dados);
-        setErroCarga('');
-      } catch (err) {
+    if (authCarregando) return;
+    if (!user) {
+      router.replace('/login');
+      return;
+    }
+    if (!perfil || !podeAdministrar) {
+      setCarregando(false);
+      return;
+    }
+
+    let cancelado = false;
+    obterParametros(true)
+      .then((dados) => {
+        if (!cancelado) {
+          setParametros(dados);
+          setErroCarga('');
+        }
+      })
+      .catch((err) => {
         console.error('Erro ao carregar parâmetros:', err);
         const codigo = (err as { code?: string })?.code || 'desconhecido';
-        setErroCarga(`Não foi possível carregar os parâmetros (erro: ${codigo}). As listas podem estar incompletas; não salve antes de resolver.`);
-      } finally {
-        setCarregando(false);
-      }
-    });
-    return () => unsubscribe();
-  }, [router]);
+        if (!cancelado) {
+          setErroCarga(`Não foi possível carregar os parâmetros (erro: ${codigo}). As listas podem estar incompletas; não salve antes de resolver.`);
+        }
+      })
+      .finally(() => {
+        if (!cancelado) setCarregando(false);
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [user, perfil, authCarregando, podeAdministrar, router]);
 
   function adicionarItem(categoria: Categoria) {
     const valor = novoItem[categoria].trim().toUpperCase();
@@ -57,6 +78,7 @@ export default function ParametrosPage() {
   }
 
   async function handleSalvarGeral() {
+    if (!podeAdministrar) return;
     setSalvando(true);
     try {
       await salvarParametros(parametros);
@@ -69,10 +91,31 @@ export default function ParametrosPage() {
     }
   }
 
-  if (carregando) {
+  if (authCarregando || !user || carregando) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!podeAdministrar) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        <Navbar />
+        <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-16">
+          <Card className="text-center space-y-4 py-10">
+            <h1 className="text-xl font-bold text-slate-800">Acesso Restrito</h1>
+            <p className="text-sm text-slate-500">
+              A gestão de Parâmetros do Sistema é restrita a usuários Administradores.
+            </p>
+            <div className="pt-2">
+              <Link href="/" className="inline-flex items-center px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700">
+                Voltar ao Painel
+              </Link>
+            </div>
+          </Card>
+        </main>
       </div>
     );
   }

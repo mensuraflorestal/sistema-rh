@@ -1,75 +1,27 @@
 'use client';
 
-import { useState, useMemo } from 'react';
 import { Colaborador } from '@/types/colaborador';
 import { StatusBadge } from './StatusBadge';
 import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 
+export type CampoOrdenacao = 'registro' | 'nome' | 'funcao' | 'matriz_filial' | 'status';
+export type DirecaoOrdenacao = 'asc' | 'desc';
+
 interface TabelaProps {
   colaboradores: Colaborador[];
   aoSelecionar: (colaborador: Colaborador) => void;
+  colunaOrdenada: CampoOrdenacao | null;
+  direcao: DirecaoOrdenacao;
+  aoAlternarOrdenacao: (campo: CampoOrdenacao) => void;
 }
 
-type CampoOrdenacao = 'registro' | 'nome' | 'funcao' | 'matriz_filial' | 'status';
-type DirecaoOrdenacao = 'asc' | 'desc';
-
-export function TabelaColaboradores({ colaboradores, aoSelecionar }: TabelaProps) {
-  const [colunaOrdenada, setColunaOrdenada] = useState<CampoOrdenacao | null>(null);
-  const [direcao, setDirecao] = useState<DirecaoOrdenacao>('asc');
-
-  function alternarOrdenacao(campo: CampoOrdenacao) {
-    if (colunaOrdenada === campo) {
-      if (direcao === 'asc') {
-        setDirecao('desc');
-      } else {
-        // Terceiro clique reseta para a ordem natural
-        setColunaOrdenada(null);
-        setDirecao('asc');
-      }
-    } else {
-      setColunaOrdenada(campo);
-      setDirecao('asc');
-    }
-  }
-
-  const colaboradoresOrdenados = useMemo(() => {
-    if (!colunaOrdenada) return colaboradores;
-
-    return [...colaboradores].sort((a, b) => {
-      let valorA: string | number = '';
-      let valorB: string | number = '';
-
-      if (colunaOrdenada === 'registro') {
-        const numA = Number(a.registro);
-        const numB = Number(b.registro);
-        // Se ambos forem números válidos, ordena numericamente (ex: 2 vem antes de 10)
-        if (!isNaN(numA) && !isNaN(numB) && a.registro && b.registro) {
-          return direcao === 'asc' ? numA - numB : numB - numA;
-        }
-        valorA = a.registro || '';
-        valorB = b.registro || '';
-      } else if (colunaOrdenada === 'nome') {
-        valorA = a.nome || '';
-        valorB = b.nome || '';
-      } else if (colunaOrdenada === 'funcao') {
-        valorA = a.funcao || '';
-        valorB = b.funcao || '';
-      } else if (colunaOrdenada === 'matriz_filial') {
-        valorA = a.matriz_filial || '';
-        valorB = b.matriz_filial || '';
-      } else if (colunaOrdenada === 'status') {
-        valorA = a.status || '';
-        valorB = b.status || '';
-      }
-
-      const comparacao = String(valorA).localeCompare(String(valorB), 'pt-BR', {
-        sensitivity: 'base',
-        numeric: true,
-      });
-
-      return direcao === 'asc' ? comparacao : -comparacao;
-    });
-  }, [colaboradores, colunaOrdenada, direcao]);
+export function TabelaColaboradores({
+  colaboradores,
+  aoSelecionar,
+  colunaOrdenada,
+  direcao,
+  aoAlternarOrdenacao,
+}: TabelaProps) {
 
   function renderIconeOrdenacao(campo: CampoOrdenacao) {
     if (colunaOrdenada !== campo) {
@@ -96,7 +48,7 @@ export function TabelaColaboradores({ colaboradores, aoSelecionar }: TabelaProps
         <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-600 select-none">
           <tr>
             <th
-              onClick={() => alternarOrdenacao('registro')}
+              onClick={() => aoAlternarOrdenacao('registro')}
               className="px-4 py-3 cursor-pointer hover:bg-slate-100/70 transition-colors group"
             >
               <div className="flex items-center gap-1.5">
@@ -106,7 +58,7 @@ export function TabelaColaboradores({ colaboradores, aoSelecionar }: TabelaProps
             </th>
 
             <th
-              onClick={() => alternarOrdenacao('nome')}
+              onClick={() => aoAlternarOrdenacao('nome')}
               className="px-4 py-3 cursor-pointer hover:bg-slate-100/70 transition-colors group"
             >
               <div className="flex items-center gap-1.5">
@@ -116,7 +68,7 @@ export function TabelaColaboradores({ colaboradores, aoSelecionar }: TabelaProps
             </th>
 
             <th
-              onClick={() => alternarOrdenacao('funcao')}
+              onClick={() => aoAlternarOrdenacao('funcao')}
               className="px-4 py-3 cursor-pointer hover:bg-slate-100/70 transition-colors group"
             >
               <div className="flex items-center gap-1.5">
@@ -126,7 +78,7 @@ export function TabelaColaboradores({ colaboradores, aoSelecionar }: TabelaProps
             </th>
 
             <th
-              onClick={() => alternarOrdenacao('matriz_filial')}
+              onClick={() => aoAlternarOrdenacao('matriz_filial')}
               className="px-4 py-3 cursor-pointer hover:bg-slate-100/70 transition-colors group"
             >
               <div className="flex items-center gap-1.5">
@@ -136,7 +88,7 @@ export function TabelaColaboradores({ colaboradores, aoSelecionar }: TabelaProps
             </th>
 
             <th
-              onClick={() => alternarOrdenacao('status')}
+              onClick={() => aoAlternarOrdenacao('status')}
               className="px-4 py-3 text-center cursor-pointer hover:bg-slate-100/70 transition-colors group"
             >
               <div className="flex items-center justify-center gap-1.5">
@@ -147,7 +99,7 @@ export function TabelaColaboradores({ colaboradores, aoSelecionar }: TabelaProps
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {colaboradoresOrdenados.map((colab) => (
+          {colaboradores.map((colab) => (
             <tr
               key={colab.id}
               onClick={() => aoSelecionar(colab)}

@@ -7,7 +7,11 @@ import { Colaborador } from '@/types/colaborador';
 import { normalizarCpf, normalizarStatus } from '@/lib/colaborador';
 import { Navbar } from '@/components/layout/Navbar';
 import { FiltrosColaboradores } from '@/components/colaboradores/FiltrosColaboradores';
-import { TabelaColaboradores } from '@/components/colaboradores/TabelaColaboradores';
+import {
+  TabelaColaboradores,
+  type CampoOrdenacao,
+  type DirecaoOrdenacao,
+} from '@/components/colaboradores/TabelaColaboradores';
 import { Button } from '@/components/ui/Button';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { ModalColaborador } from '@/components/colaboradores/ModalColaborador';
@@ -35,6 +39,8 @@ export default function ColaboradoresPage() {
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
   const [filtroStatus, setFiltroStatus] = useState('TODOS');
+  const [colunaOrdenada, setColunaOrdenada] = useState<CampoOrdenacao | null>(null);
+  const [direcaoOrdenacao, setDirecaoOrdenacao] = useState<DirecaoOrdenacao>('asc');
   const [pagina, setPagina] = useState(1);
   const [formAberto, setFormAberto] = useState(false);
   const [colaboradorEditando, setColaboradorEditando] = useState<Colaborador | null>(null);
@@ -132,13 +138,65 @@ export default function ColaboradoresPage() {
     });
   }, [todos, busca, filtroStatus, podeVerTodasFiliais, filiaisPermitidas]);
 
+  function alternarOrdenacao(campo: CampoOrdenacao) {
+    if (colunaOrdenada === campo) {
+      if (direcaoOrdenacao === 'asc') {
+        setDirecaoOrdenacao('desc');
+      } else {
+        setColunaOrdenada(null);
+        setDirecaoOrdenacao('asc');
+      }
+    } else {
+      setColunaOrdenada(campo);
+      setDirecaoOrdenacao('asc');
+    }
+  }
+
+  const ordenados = useMemo(() => {
+    if (!colunaOrdenada) return filtrados;
+
+    return [...filtrados].sort((a, b) => {
+      let valorA: string | number = '';
+      let valorB: string | number = '';
+
+      if (colunaOrdenada === 'registro') {
+        const numA = Number(a.registro);
+        const numB = Number(b.registro);
+        if (!isNaN(numA) && !isNaN(numB) && a.registro && b.registro) {
+          return direcaoOrdenacao === 'asc' ? numA - numB : numB - numA;
+        }
+        valorA = a.registro || '';
+        valorB = b.registro || '';
+      } else if (colunaOrdenada === 'nome') {
+        valorA = a.nome || '';
+        valorB = b.nome || '';
+      } else if (colunaOrdenada === 'funcao') {
+        valorA = a.funcao || '';
+        valorB = b.funcao || '';
+      } else if (colunaOrdenada === 'matriz_filial') {
+        valorA = a.matriz_filial || '';
+        valorB = b.matriz_filial || '';
+      } else if (colunaOrdenada === 'status') {
+        valorA = a.status || '';
+        valorB = b.status || '';
+      }
+
+      const comparacao = String(valorA).localeCompare(String(valorB), 'pt-BR', {
+        sensitivity: 'base',
+        numeric: true,
+      });
+
+      return direcaoOrdenacao === 'asc' ? comparacao : -comparacao;
+    });
+  }, [filtrados, colunaOrdenada, direcaoOrdenacao]);
+
   async function lidarComExportacao() {
     try {
       // Salário e dados bancários só entram para admin/rh_gestor
       const financeiro = podeEditar
-        ? await obterFinanceiroEmLote(filtrados.map((c) => c.id))
+        ? await obterFinanceiroEmLote(ordenados.map((c) => c.id))
         : null;
-      exportarColaboradoresXLSX(filtrados, 'relatorio_rs_florestal', financeiro);
+      exportarColaboradoresXLSX(ordenados, 'relatorio_rs_florestal', financeiro);
     } catch (err) {
       console.error('Erro ao exportar colaboradores:', err);
       setErroCarga('Não foi possível gerar a planilha. Verifique sua conexão ou permissões e tente novamente.');
@@ -169,13 +227,13 @@ export default function ColaboradoresPage() {
 
   useEffect(() => {
     setPagina(1);
-  }, [busca, filtroStatus]);
+  }, [busca, filtroStatus, colunaOrdenada, direcaoOrdenacao]);
 
-  const totalPaginas = Math.ceil(filtrados.length / ITENS_POR_PAGINA);
+  const totalPaginas = Math.ceil(ordenados.length / ITENS_POR_PAGINA);
   const itensExibidos = useMemo(() => {
     const inicio = (pagina - 1) * ITENS_POR_PAGINA;
-    return filtrados.slice(inicio, inicio + ITENS_POR_PAGINA);
-  }, [filtrados, pagina]);
+    return ordenados.slice(inicio, inicio + ITENS_POR_PAGINA);
+  }, [ordenados, pagina]);
 
   if (authCarregando || !user) {
     return (
@@ -244,6 +302,9 @@ export default function ColaboradoresPage() {
             <TabelaColaboradores
               colaboradores={itensExibidos}
               aoSelecionar={(colab) => setColaboradorSelecionado(colab)}
+              colunaOrdenada={colunaOrdenada}
+              direcao={direcaoOrdenacao}
+              aoAlternarOrdenacao={alternarOrdenacao}
             />
 
             {totalPaginas > 1 && (

@@ -11,11 +11,12 @@ import {
   STATUS_COLABORADOR,
   cpfValido,
   formatarCpf,
+  normalizarPossuiDeficiencia,
   normalizarStatus,
 } from '@/lib/colaborador';
 import { ErroCadastroColaborador } from '@/services/colaboradoresService';
 import { obterParametros, Parametros } from '@/services/parametrosService';
-import { obterFinanceiro } from '@/services/financeiroService';
+import { obterFinanceiro, separarFinanceiro } from '@/services/financeiroService';
 import { useAuth } from '@/contexts/AuthContext';
 
 const classeSelect =
@@ -41,15 +42,17 @@ export function FormColaboradorModal({
   const [form, setForm] = useState<Partial<Colaborador>>({});
   const [cargos, setCargos] = useState<Cargo[]>([]);
   const [erro, setErro] = useState('');
+  const [erroFinanceiro, setErroFinanceiro] = useState(false);
   const [parametros, setParametros] = useState<Parametros>({ filiais: [], grupos: [], equipas: [] });
 
-  const { temPermissao } = useAuth();
+  const { temPermissao, temAcessoFilial, podeVerTodasFiliais, filiaisPermitidas } = useAuth();
   const podeVerSalario = temPermissao(['admin', 'rh_gestor']);
   const podeEditar = temPermissao(['admin', 'rh_gestor']);
 
   useEffect(() => {
     if (!aberto) return;
     setErro('');
+    setErroFinanceiro(false);
     setAbaAtiva('contrato');
 
     if (colaboradorParaEditar) {
@@ -57,12 +60,16 @@ export function FormColaboradorModal({
         ...colaboradorParaEditar,
         status: normalizarStatus(colaboradorParaEditar.status),
         cpf: formatarCpf(colaboradorParaEditar.cpf),
+        possui_deficiencia: normalizarPossuiDeficiencia(colaboradorParaEditar.possui_deficiencia),
       });
     } else {
       setForm({
         nome: '',
         cpf: '',
         status: 'ATIVO',
+        possui_deficiencia: false,
+        matriz_filial:
+          !podeVerTodasFiliais && filiaisPermitidas.length === 1 ? filiaisPermitidas[0] : '',
         data_admissao: new Date().toISOString().split('T')[0],
       });
     }
@@ -78,6 +85,7 @@ export function FormColaboradorModal({
         .catch((err) => {
           console.error('Erro ao carregar dados financeiros:', err);
           if (!cancelado) {
+            setErroFinanceiro(true);
             setErro('Não foi possível carregar salário e dados bancários. Os campos financeiros não serão alterados ao salvar.');
           }
         });
@@ -126,14 +134,22 @@ export function FormColaboradorModal({
       setAbaAtiva('contrato');
       return;
     }
+    if (!form.matriz_filial?.trim()) {
+      setErro('Selecione a Unidade / Filial do colaborador.');
+      setAbaAtiva('contrato');
+      return;
+    }
 
     setSalvando(true);
     try {
+      const baseDados = erroFinanceiro ? separarFinanceiro(form).publico : form;
       await aoSalvar({
-        ...(form as Colaborador),
+        ...(baseDados as Colaborador),
         nome: form.nome.trim(),
         cpf: formatarCpf(form.cpf),
+        matriz_filial: form.matriz_filial.trim(),
         status: normalizarStatus(form.status),
+        possui_deficiencia: normalizarPossuiDeficiencia(form.possui_deficiencia),
       });
     } catch (err) {
       const mensagem =
@@ -288,19 +304,25 @@ export function FormColaboradorModal({
                 />
 
                 <div className="flex flex-col gap-1 w-full">
-                  <label className="text-sm font-medium text-slate-700">Unidade / Filial</label>
+                  <label className="text-sm font-medium text-slate-700">Unidade / Filial *</label>
                   <select
                     value={form.matriz_filial || ''}
                     onChange={(e) => setCampo('matriz_filial', e.target.value)}
                     className={classeSelect}
+                    required
                   >
                     <option value="">Selecione a filial...</option>
-                    {parametros.filiais.map((f) => (
-                      <option key={f} value={f}>{f}</option>
-                    ))}
-                    {form.matriz_filial && !parametros.filiais.includes(form.matriz_filial) && (
-                      <option value={form.matriz_filial}>{form.matriz_filial} (Legado)</option>
-                    )}
+                    {parametros.filiais
+                      .filter((f) => podeVerTodasFiliais || temAcessoFilial(f))
+                      .map((f) => (
+                        <option key={f} value={f}>{f}</option>
+                      ))}
+                    {form.matriz_filial &&
+                      !parametros.filiais
+                        .filter((f) => podeVerTodasFiliais || temAcessoFilial(f))
+                        .includes(form.matriz_filial) && (
+                        <option value={form.matriz_filial}>{form.matriz_filial} (Legado)</option>
+                      )}
                   </select>
                 </div>
 
@@ -361,9 +383,9 @@ export function FormColaboradorModal({
                     placeholder="0,00"
                     value={form.salario ?? ''}
                     onChange={(e) =>
-                      setCampo('salario', e.target.value ? Number(e.target.value) : undefined)
+                      setCampo('salario', e.target.value ? Number(e.target.value) : null)
                     }
-                    disabled={!podeEditar}
+                    disabled={!podeEditar || erroFinanceiro}
                   />
                 ) : (
                   <div className="flex flex-col justify-center p-3 bg-slate-50 border border-slate-200 rounded-lg">
@@ -511,10 +533,23 @@ export function FormColaboradorModal({
                   onChange={(e) => setCampo('expedicao_rg', e.target.value)}
                 />
                 <Input
-                  label="CTPS Número / Série"
+                  label="CTPS Número"
                   value={form.ctps_numero || ''}
                   onChange={(e) => setCampo('ctps_numero', e.target.value)}
                 />
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    label="CTPS Série"
+                    value={form.ctps_serie || ''}
+                    onChange={(e) => setCampo('ctps_serie', e.target.value)}
+                  />
+                  <Input
+                    label="UF CTPS"
+                    maxLength={2}
+                    value={form.uf_ctps || ''}
+                    onChange={(e) => setCampo('uf_ctps', e.target.value.toUpperCase())}
+                  />
+                </div>
                 <Input
                   label="CNH"
                   value={form.cnh || ''}
@@ -658,12 +693,34 @@ export function FormColaboradorModal({
                     value={form.alergia || ''}
                     onChange={(e) => setCampo('alergia', e.target.value)}
                   />
-                  <Input
-                    label="Descrição Deficiência (se houver)"
-                    value={form.descricao_deficiencia || ''}
-                    onChange={(e) => setCampo('descricao_deficiencia', e.target.value)}
-                    className="sm:col-span-2"
-                  />
+                  <div className="flex flex-col gap-1 w-full sm:col-span-2">
+                    <label className="text-sm font-medium text-slate-700">
+                      Pessoa com Deficiência (PCD)
+                    </label>
+                    <select
+                      value={normalizarPossuiDeficiencia(form.possui_deficiencia) ? 'SIM' : 'NAO'}
+                      onChange={(e) => {
+                        const possui = e.target.value === 'SIM';
+                        setForm((prev) => ({
+                          ...prev,
+                          possui_deficiencia: possui,
+                          ...(possui ? {} : { descricao_deficiencia: '' }),
+                        }));
+                      }}
+                      className={classeSelect}
+                    >
+                      <option value="NAO">Não</option>
+                      <option value="SIM">Sim</option>
+                    </select>
+                  </div>
+                  {normalizarPossuiDeficiencia(form.possui_deficiencia) && (
+                    <Input
+                      label="Descrição da Deficiência"
+                      value={form.descricao_deficiencia || ''}
+                      onChange={(e) => setCampo('descricao_deficiencia', e.target.value)}
+                      className="sm:col-span-2"
+                    />
+                  )}
                 </div>
 
                 <div className="pt-3 border-t border-slate-200">

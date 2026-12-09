@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { monitorarSessao } from '@/services/authService';
+import Link from 'next/link';
+import { useAuth } from '@/contexts/AuthContext';
 import { listarCargos, salvarCargo } from '@/services/cargosService';
 import { Cargo } from '@/types/cargo';
 import { Navbar } from '@/components/layout/Navbar';
@@ -13,6 +14,10 @@ import { Briefcase, Search, Plus, DollarSign, Clock, X } from 'lucide-react';
 
 export default function CargosPage() {
   const router = useRouter();
+  const { user, perfil, carregando: authCarregando, temPermissao } = useAuth();
+  const podeVisualizar = temPermissao(['admin', 'rh_gestor']);
+  const podeGerenciar = temPermissao(['admin']);
+
   const [cargos, setCargos] = useState<Cargo[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
@@ -25,24 +30,32 @@ export default function CargosPage() {
   const [erroSalvar, setErroSalvar] = useState('');
 
   useEffect(() => {
-    const unsubscribe = monitorarSessao(async (user) => {
-      if (!user) {
-        router.push('/login');
-        return;
-      }
+    if (authCarregando) return;
+    if (!user) {
+      router.replace('/login');
+      return;
+    }
+    if (!perfil || !podeVisualizar) {
+      setCarregando(false);
+      return;
+    }
 
-      try {
-        const dados = await listarCargos();
-        setCargos(dados);
-      } catch (err) {
+    let cancelado = false;
+    listarCargos()
+      .then((dados) => {
+        if (!cancelado) setCargos(dados);
+      })
+      .catch((err) => {
         console.error('Erro ao carregar cargos:', err);
-      } finally {
-        setCarregando(false);
-      }
-    });
+      })
+      .finally(() => {
+        if (!cancelado) setCarregando(false);
+      });
 
-    return () => unsubscribe();
-  }, [router]);
+    return () => {
+      cancelado = true;
+    };
+  }, [user, perfil, authCarregando, podeVisualizar, router]);
 
   const filtrados = useMemo(() => {
     const termo = busca.toLowerCase();
@@ -54,6 +67,7 @@ export default function CargosPage() {
   }, [cargos, busca]);
 
   function abrirModal(cargo?: Cargo) {
+    if (!podeGerenciar) return;
     setErroSalvar(''); // Limpa erros antigos ao abrir
     if (cargo) {
       setCargoEditando(cargo);
@@ -67,6 +81,7 @@ export default function CargosPage() {
 
   async function handleSalvar(e: React.FormEvent) {
     e.preventDefault();
+    if (!podeGerenciar) return;
     setErroSalvar('');
     setSalvando(true);
 
@@ -95,6 +110,35 @@ export default function CargosPage() {
     }
   }
 
+  if (authCarregando || !user) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!podeVisualizar) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        <Navbar />
+        <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-16">
+          <Card className="text-center space-y-4 py-10">
+            <h1 className="text-xl font-bold text-slate-800">Acesso Restrito</h1>
+            <p className="text-sm text-slate-500">
+              A Estrutura de Cargos está disponível apenas para perfis de Gestão de RH e Administração.
+            </p>
+            <div className="pt-2">
+              <Link href="/" className="inline-flex items-center px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700">
+                Voltar ao Painel
+              </Link>
+            </div>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <Navbar />
@@ -105,17 +149,19 @@ export default function CargosPage() {
           <div>
             <h1 className="text-2xl font-bold text-slate-800">Estrutura de Cargos</h1>
             <p className="text-sm text-slate-500 mt-1">
-              {filtrados.length} cargos catalogados
+              {filtrados.length} cargos catalogados{!podeGerenciar ? ' • Somente visualização' : ''}
             </p>
           </div>
 
-          <Button
-            onClick={() => abrirModal()}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 h-9 text-xs"
-          >
-            <Plus className="w-4 h-4" />
-            Novo Cargo
-          </Button>
+          {podeGerenciar && (
+            <Button
+              onClick={() => abrirModal()}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 h-9 text-xs"
+            >
+              <Plus className="w-4 h-4" />
+              Novo Cargo
+            </Button>
+          )}
         </div>
 
         {/* Barra de Pesquisa */}
@@ -144,8 +190,10 @@ export default function CargosPage() {
             {filtrados.map((cargo) => (
               <Card
                 key={cargo.id}
-                onClick={() => abrirModal(cargo)}
-                className="hover:border-emerald-500 transition-all cursor-pointer p-5 flex flex-col justify-between"
+                onClick={podeGerenciar ? () => abrirModal(cargo) : undefined}
+                className={`p-5 flex flex-col justify-between transition-all ${
+                  podeGerenciar ? 'hover:border-emerald-500 cursor-pointer' : ''
+                }`}
               >
                 <div>
                   <div className="flex items-center justify-between mb-2">

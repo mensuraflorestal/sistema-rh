@@ -1,5 +1,5 @@
 import { db } from './firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteField } from 'firebase/firestore';
 import { Colaborador } from '@/types/colaborador';
 
 /**
@@ -66,12 +66,17 @@ export async function obterFinanceiroEmLote(
   return resultado;
 }
 
-/** Grava só os campos informados (merge); campos ausentes permanecem como estão. */
+/** Grava só os campos informados (merge); valores null removem o campo via deleteField(). */
 export async function salvarFinanceiro(
   idColaborador: string,
   dados: DadosFinanceiros
 ): Promise<void> {
-  if (Object.keys(dados).length === 0) return;
-  await setDoc(referencia(String(idColaborador)), dados, { merge: true });
+  const entradas = Object.entries(dados).filter(([, v]) => v !== undefined);
+  if (entradas.length === 0) return;
+
+  const payload = Object.fromEntries(
+    entradas.map(([k, v]) => [k, v === null ? deleteField() : v])
+  );
+  await setDoc(referencia(String(idColaborador)), payload, { merge: true });
 }
 

@@ -12,8 +12,10 @@ export function Navbar() {
   const links = [
     { href: '/', label: 'Dashboard' },
     { href: '/colaboradores', label: 'Colaboradores' },
-    ...(temPermissao(['admin']) ? [
+    ...(temPermissao(['admin', 'rh_gestor']) ? [
       { href: '/cargos', label: 'Cargos' },
+    ] : []),
+    ...(temPermissao(['admin']) ? [
       { href: '/parametros', label: 'Parâmetros' },
     ] : []),
   ];

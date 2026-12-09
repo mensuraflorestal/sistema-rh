@@ -25,6 +25,18 @@ service cloud.firestore {
         || filial in perfil().filiais_permitidas;
     }
 
+    // Dados financeiros pertencem exclusivamente à subcoleção /privado/financeiro
+    function semCamposFinanceiros(dados) {
+      return !dados.keys().hasAny([
+        'salario',
+        'banco',
+        'agencia',
+        'numero_conta',
+        'tipo_conta',
+        'chave_pix',
+      ]);
+    }
+
     match /usuarios/{uid} {
       allow read: if ativo() && (request.auth.uid == uid || isAdmin());
       allow write: if isAdmin();
@@ -32,10 +44,13 @@ service cloud.firestore {
 
     match /colaboradores/{id} {
       allow read: if ativo() && filialOk(resource.data.matriz_filial);
-      allow create: if isRH() && filialOk(request.resource.data.matriz_filial);
+      allow create: if isRH()
+        && filialOk(request.resource.data.matriz_filial)
+        && semCamposFinanceiros(request.resource.data);
       allow update: if isRH()
         && filialOk(resource.data.matriz_filial)
-        && filialOk(request.resource.data.matriz_filial);
+        && filialOk(request.resource.data.matriz_filial)
+        && semCamposFinanceiros(request.resource.data);
       allow delete: if isAdmin();
 
       // Salário e dados bancários: somente admin e rh_gestor, e dentro das filiais permitidas

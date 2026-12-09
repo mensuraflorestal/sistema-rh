@@ -1,28 +1,44 @@
 import { Colaborador } from '@/types/colaborador';
 import { DadosFinanceiros } from '@/services/financeiroService';
+import { normalizarPossuiDeficiencia } from '@/lib/colaborador';
+
+function escaparHtml(valor: string): string {
+  return valor
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function fmtData(data?: string | null): string {
   if (!data) return '-';
   const limpa = data.split('T')[0];
   const [a, m, d] = limpa.split('-');
-  return a && m && d ? `${d}/${m}/${a}` : data;
+  return escaparHtml(a && m && d ? `${d}/${m}/${a}` : data);
 }
 
 function fmtCPF(cpf?: string): string {
   if (!cpf) return '-';
   const c = cpf.replace(/\D/g, '');
-  return c.length === 11 ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : cpf;
+  return escaparHtml(
+    c.length === 11 ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : cpf
+  );
 }
 
-function fmtMoeda(val?: number): string {
+function fmtMoeda(val?: number | null): string {
   if (val === undefined || val === null || isNaN(val)) return '-';
-  return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  return escaparHtml(val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 }
 
-function limpo(val: any): string {
+function limpo(val: unknown): string {
   if (val === undefined || val === null || val === '') return '-';
   if (typeof val === 'boolean') return val ? 'Sim' : 'Não';
-  return String(val);
+  return escaparHtml(String(val));
+}
+
+function textoOpcional(val?: string | null): string {
+  return val ? escaparHtml(String(val)) : '';
 }
 
 export function imprimirFichaColaborador(
@@ -205,7 +221,7 @@ export function imprimirFichaColaborador(
       </div>
       <div class="field">
         <span class="field-label">Naturalidade</span>
-        <span class="field-value">${limpo(colaborador.naturalidade)} ${colaborador.uf_naturalidade ? `(${colaborador.uf_naturalidade})` : ''}</span>
+        <span class="field-value">${limpo(colaborador.naturalidade)} ${colaborador.uf_naturalidade ? `(${textoOpcional(colaborador.uf_naturalidade)})` : ''}</span>
       </div>
       <div class="field">
         <span class="field-label">Grau de Instrução</span>
@@ -230,7 +246,7 @@ export function imprimirFichaColaborador(
     <div class="grid grid-4">
       <div class="field">
         <span class="field-label">RG / Órgão / UF</span>
-        <span class="field-value">${limpo(colaborador.rg)} ${colaborador.orgao_rg || ''} ${colaborador.uf_rg || ''}</span>
+        <span class="field-value">${limpo(colaborador.rg)} ${textoOpcional(colaborador.orgao_rg)} ${textoOpcional(colaborador.uf_rg)}</span>
       </div>
       <div class="field">
         <span class="field-label">Data Expedição RG</span>
@@ -242,13 +258,13 @@ export function imprimirFichaColaborador(
       </div>
       <div class="field">
         <span class="field-label">CTPS / Série / UF</span>
-        <span class="field-value">${limpo(colaborador.ctps_numero)} ${colaborador.ctps_serie ? `série ${colaborador.ctps_serie}` : ''} ${colaborador.uf_ctps || ''}</span>
+        <span class="field-value">${limpo(colaborador.ctps_numero)} ${colaborador.ctps_serie ? `série ${textoOpcional(colaborador.ctps_serie)}` : ''} ${textoOpcional(colaborador.uf_ctps)}</span>
       </div>
     </div>
     <div class="grid grid-4" style="margin-top: 6px;">
       <div class="field">
         <span class="field-label">CNH / Categoria</span>
-        <span class="field-value">${limpo(colaborador.cnh)} ${colaborador.categoria_cnh ? `(${colaborador.categoria_cnh})` : ''}</span>
+        <span class="field-value">${limpo(colaborador.cnh)} ${colaborador.categoria_cnh ? `(${textoOpcional(colaborador.categoria_cnh)})` : ''}</span>
       </div>
       <div class="field">
         <span class="field-label">Título de Eleitor</span>
@@ -256,7 +272,7 @@ export function imprimirFichaColaborador(
       </div>
       <div class="field">
         <span class="field-label">Zona / Seção</span>
-        <span class="field-value">${colaborador.zona_titulo || colaborador.secao_titulo ? `Zona ${colaborador.zona_titulo || '-'} / Seção ${colaborador.secao_titulo || '-'}` : '-'}</span>
+        <span class="field-value">${colaborador.zona_titulo || colaborador.secao_titulo ? `Zona ${limpo(colaborador.zona_titulo)} / Seção ${limpo(colaborador.secao_titulo)}` : '-'}</span>
       </div>
       <div class="field">
         <span class="field-label">Certificado de Reservista</span>
@@ -317,7 +333,7 @@ export function imprimirFichaColaborador(
       </div>
       <div class="field">
         <span class="field-label">Data de Desligamento</span>
-        <span class="field-value">${colaborador.data_demissao ? `${fmtData(colaborador.data_demissao)} (${colaborador.motivo_demissao || 'Não informado'})` : '-'}</span>
+        <span class="field-value">${colaborador.data_demissao ? `${fmtData(colaborador.data_demissao)} (${colaborador.motivo_demissao ? textoOpcional(colaborador.motivo_demissao) : 'Não informado'})` : '-'}</span>
       </div>
     </div>
   </div>
@@ -328,7 +344,7 @@ export function imprimirFichaColaborador(
     <div class="grid grid-4">
       <div class="field" style="grid-column: span 2;">
         <span class="field-label">Logradouro, Nº e Complemento</span>
-        <span class="field-value">${limpo(colaborador.endereco)}, ${limpo(colaborador.numero)} ${colaborador.complemento ? `(${colaborador.complemento})` : ''}</span>
+        <span class="field-value">${limpo(colaborador.endereco)}, ${limpo(colaborador.numero)} ${colaborador.complemento ? `(${textoOpcional(colaborador.complemento)})` : ''}</span>
       </div>
       <div class="field">
         <span class="field-label">Bairro</span>
@@ -410,7 +426,7 @@ export function imprimirFichaColaborador(
       </div>
       <div class="field">
         <span class="field-label">Pessoa com Deficiência (PCD)</span>
-        <span class="field-value">${colaborador.possui_deficiencia ? `Sim: ${colaborador.descricao_deficiencia || 'Não detalhada'}` : 'Não'}</span>
+        <span class="field-value">${normalizarPossuiDeficiencia(colaborador.possui_deficiencia) ? `Sim: ${colaborador.descricao_deficiencia ? textoOpcional(colaborador.descricao_deficiencia) : 'Não detalhada'}` : 'Não'}</span>
       </div>
     </div>
     <div class="grid grid-4" style="margin-top: 6px;">

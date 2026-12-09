@@ -17,7 +17,7 @@ export interface Colaborador {
   grupo?: string;
   equipe?: string;
   jornada?: string;
-  salario?: number;
+  salario?: number | null;
   data_admissao?: string;
   data_demissao?: string | null;
   motivo_demissao?: string | null;

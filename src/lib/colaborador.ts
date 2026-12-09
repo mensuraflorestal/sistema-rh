@@ -44,3 +44,14 @@ export function normalizarStatus(status?: string | null): StatusColaborador {
   if (semAcento.includes('AFAST') || semAcento.includes('LICEN')) return 'AFASTADO';
   return 'ATIVO';
 }
+
+export function normalizarPossuiDeficiencia(valor?: boolean | string | null): boolean {
+  if (typeof valor === 'boolean') return valor;
+  if (typeof valor !== 'string') return false;
+  const limpo = valor
+    .trim()
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
+  return limpo === 'SIM' || limpo === 'TRUE' || limpo === '1' || limpo === 'S';
+}

@@ -10,9 +10,27 @@ import { UsuarioSistema } from '@/types/usuario';
 
 let usuarioCache: UsuarioSistema | null = null;
 
+export class ErroAcessoNegado extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ErroAcessoNegado';
+  }
+}
+
 export async function loginComEmail(email: string, pass: string) {
   usuarioCache = null;
-  return await signInWithEmailAndPassword(auth, email, pass);
+  const credencial = await signInWithEmailAndPassword(auth, email, pass);
+
+  const perfil = await obterPerfilAtual(credencial.user);
+  if (!perfil) {
+    await signOut(auth);
+    usuarioCache = null;
+    throw new ErroAcessoNegado(
+      'Sua conta está inativa ou sem permissão de acesso. Contate o administrador.'
+    );
+  }
+
+  return credencial;
 }
 
 export async function logout() {
@@ -71,6 +89,12 @@ export function monitorarSessaoComPerfil(
 
     try {
       const perfil = await obterPerfilAtual(user);
+      if (!perfil) {
+        await signOut(auth);
+        usuarioCache = null;
+        callback(null, null);
+        return;
+      }
       callback(user, perfil);
     } catch {
       callback(user, null);

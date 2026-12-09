@@ -15,6 +15,10 @@ const parametrosPadrao: Parametros = {
 
 let cacheParametros: Parametros | null = null;
 
+export function limparCacheParametros(): void {
+  cacheParametros = null;
+}
+
 export async function obterParametros(forcarAtualizacao = false): Promise<Parametros> {
   if (cacheParametros && !forcarAtualizacao) {
     return cacheParametros;
