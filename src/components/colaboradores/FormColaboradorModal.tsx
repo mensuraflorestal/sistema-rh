@@ -5,15 +5,30 @@ import { Colaborador } from '@/types/colaborador';
 import { Cargo } from '@/types/cargo';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { X, Briefcase, User, FileText, MapPin, CreditCard, ShieldCheck } from 'lucide-react';
+import {
+  X,
+  Briefcase,
+  User,
+  FileText,
+  MapPin,
+  CreditCard,
+  ShieldCheck,
+  Search,
+  CalendarClock,
+} from 'lucide-react';
 import { listarCargos } from '@/services/cargosService';
 import {
   STATUS_COLABORADOR,
+  calcularDatasExperiencia,
   cpfValido,
+  formatarCep,
   formatarCpf,
+  formatarPis,
+  formatarTelefone,
   normalizarPossuiDeficiencia,
   normalizarStatus,
 } from '@/lib/colaborador';
+import { buscarEnderecoPorCep } from '@/services/cepService';
 import { ErroCadastroColaborador } from '@/services/colaboradoresService';
 import { obterParametros, Parametros } from '@/services/parametrosService';
 import { obterFinanceiro, separarFinanceiro } from '@/services/financeiroService';
@@ -66,9 +81,15 @@ function FormColaboradorConteudo({
         ...colaboradorParaEditar,
         status: normalizarStatus(colaboradorParaEditar.status),
         cpf: formatarCpf(colaboradorParaEditar.cpf),
+        pis: colaboradorParaEditar.pis ? formatarPis(colaboradorParaEditar.pis) : '',
+        cep: colaboradorParaEditar.cep ? formatarCep(colaboradorParaEditar.cep) : '',
+        celular: colaboradorParaEditar.celular ? formatarTelefone(colaboradorParaEditar.celular) : '',
+        telefone: colaboradorParaEditar.telefone ? formatarTelefone(colaboradorParaEditar.telefone) : '',
         possui_deficiencia: normalizarPossuiDeficiencia(colaboradorParaEditar.possui_deficiencia),
       };
     }
+    const hojeIso = new Date().toISOString().split('T')[0];
+    const expInicial = calcularDatasExperiencia(hojeIso);
     return {
       nome: '',
       cpf: '',
@@ -76,12 +97,16 @@ function FormColaboradorConteudo({
       possui_deficiencia: false,
       matriz_filial:
         !podeVerTodasFiliais && filiaisPermitidas.length === 1 ? filiaisPermitidas[0] : '',
-      data_admissao: new Date().toISOString().split('T')[0],
+      data_admissao: hojeIso,
+      fim_experiencia_1: expInicial?.fim1 || '',
+      fim_experiencia_2: expInicial?.fim2 || '',
     };
   });
   const [cargos, setCargos] = useState<Cargo[]>([]);
   const [erro, setErro] = useState('');
   const [erroFinanceiro, setErroFinanceiro] = useState(false);
+  const [buscandoCep, setBuscandoCep] = useState(false);
+  const [avisoCep, setAvisoCep] = useState('');
   const [parametros, setParametros] = useState<Parametros>({ filiais: [], grupos: [], equipas: [] });
 
   useEffect(() => {
@@ -176,6 +201,14 @@ function FormColaboradorConteudo({
     setForm((prev) => ({ ...prev, [chave]: valor }));
   }
 
+  function resolverDadosCargoParaFilial(cargo: Cargo, filial?: string) {
+    const variante = filial ? cargo.variantes_por_filial?.[filial] : undefined;
+    return {
+      cbo: variante?.cbo || cargo.cbo,
+      salario_base: variante?.salario_base ?? cargo.salario_base,
+    };
+  }
+
   function aplicarCargo(cargoId: string) {
     if (!cargoId) {
       setForm((prev) => ({ ...prev, cargo_id: '' }));
@@ -183,13 +216,81 @@ function FormColaboradorConteudo({
     }
     const cargo = cargos.find((c) => String(c.id) === cargoId);
     if (!cargo) return;
+    setForm((prev) => {
+      const { cbo, salario_base } = resolverDadosCargoParaFilial(cargo, prev.matriz_filial);
+      return {
+        ...prev,
+        cargo_id: String(cargo.id),
+        funcao: cargo.nome,
+        cbo: cbo || prev.cbo,
+        jornada: cargo.jornada || prev.jornada,
+        salario: podeVerSalario ? (salario_base ?? prev.salario) : prev.salario,
+      };
+    });
+  }
+
+  function alterarFilial(novaFilial: string) {
+    setForm((prev) => {
+      const atualizado: Partial<Colaborador> = { ...prev, matriz_filial: novaFilial };
+      if (prev.cargo_id) {
+        const cargo = cargos.find((c) => String(c.id) === String(prev.cargo_id));
+        if (cargo) {
+          const variante = cargo.variantes_por_filial?.[novaFilial];
+          if (variante) {
+            if (variante.cbo) atualizado.cbo = variante.cbo;
+            if (podeVerSalario && !erroFinanceiro && variante.salario_base !== undefined) {
+              atualizado.salario = variante.salario_base;
+            }
+          }
+        }
+      }
+      return atualizado;
+    });
+  }
+
+  function alterarDataAdmissao(novaData: string) {
+    setForm((prev) => {
+      const atualizado: Partial<Colaborador> = { ...prev, data_admissao: novaData };
+      if (!prev.fim_experiencia_1 && !prev.fim_experiencia_2) {
+        const datas = calcularDatasExperiencia(novaData);
+        if (datas) {
+          atualizado.fim_experiencia_1 = datas.fim1;
+          atualizado.fim_experiencia_2 = datas.fim2;
+        }
+      }
+      return atualizado;
+    });
+  }
+
+  function recalcularExperiencia() {
+    const datas = calcularDatasExperiencia(form.data_admissao);
+    if (!datas) return;
     setForm((prev) => ({
       ...prev,
-      cargo_id: String(cargo.id),
-      funcao: cargo.nome,
-      cbo: cargo.cbo || prev.cbo,
-      jornada: cargo.jornada || prev.jornada,
-      salario: podeVerSalario ? (cargo.salario_base ?? prev.salario) : prev.salario,
+      fim_experiencia_1: datas.fim1,
+      fim_experiencia_2: datas.fim2,
+    }));
+  }
+
+  async function consultarCep(valorCep: string) {
+    const digitos = valorCep.replace(/\D/g, '');
+    if (digitos.length !== 8) return;
+    setBuscandoCep(true);
+    setAvisoCep('');
+    const resultado = await buscarEnderecoPorCep(digitos);
+    setBuscandoCep(false);
+
+    if (!resultado) {
+      setAvisoCep('CEP não encontrado.');
+      return;
+    }
+
+    setForm((prev) => ({
+      ...prev,
+      endereco: resultado.endereco || prev.endereco,
+      bairro: resultado.bairro || prev.bairro,
+      cidade: resultado.cidade || prev.cidade,
+      uf_endereco: resultado.uf || prev.uf_endereco,
     }));
   }
 
@@ -316,7 +417,7 @@ function FormColaboradorConteudo({
                   <label className="text-sm font-medium text-slate-700">Unidade / Filial *</label>
                   <select
                     value={form.matriz_filial || ''}
-                    onChange={(e) => setCampo('matriz_filial', e.target.value)}
+                    onChange={(e) => alterarFilial(e.target.value)}
                     className={classeSelect}
                     required
                   >
@@ -407,12 +508,28 @@ function FormColaboradorConteudo({
                   </div>
                 )}
 
-                <Input
-                  label="Data Admissão"
-                  type="date"
-                  value={form.data_admissao || ''}
-                  onChange={(e) => setCampo('data_admissao', e.target.value)}
-                />
+                <div className="flex flex-col gap-1 w-full">
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm font-medium text-slate-700">Data Admissão</label>
+                    {podeEditar && form.data_admissao && (
+                      <button
+                        type="button"
+                        onClick={recalcularExperiencia}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                        title="Calcular 1º (45d) e 2º (90d) términos de experiência a partir da admissão"
+                      >
+                        <CalendarClock className="w-3.5 h-3.5" />
+                        Calcular 45/90d
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="date"
+                    value={form.data_admissao || ''}
+                    onChange={(e) => alterarDataAdmissao(e.target.value)}
+                    className="h-10 px-3 rounded-lg border border-slate-300 bg-white text-slate-900 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
+                  />
+                </div>
                 <Input
                   label="Data Demissão"
                   type="date"
@@ -515,7 +632,9 @@ function FormColaboradorConteudo({
                 <Input
                   label="PIS / PASEP"
                   value={form.pis || ''}
-                  onChange={(e) => setCampo('pis', e.target.value)}
+                  onChange={(e) => setCampo('pis', formatarPis(e.target.value))}
+                  inputMode="numeric"
+                  placeholder="000.00000.00-0"
                 />
                 <Input
                   label="RG"
@@ -596,11 +715,36 @@ function FormColaboradorConteudo({
 
             {abaAtiva === 'endereco' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Input
-                  label="CEP"
-                  value={form.cep || ''}
-                  onChange={(e) => setCampo('cep', e.target.value)}
-                />
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-sm font-medium text-slate-700">CEP</label>
+                  <div className="flex gap-2">
+                    <input
+                      value={form.cep || ''}
+                      onChange={(e) => {
+                        const formatado = formatarCep(e.target.value);
+                        setCampo('cep', formatado);
+                        setAvisoCep('');
+                        if (formatado.replace(/\D/g, '').length === 8) {
+                          void consultarCep(formatado);
+                        }
+                      }}
+                      inputMode="numeric"
+                      placeholder="00000-000"
+                      className="flex-1 h-10 px-3 rounded-lg border border-slate-300 bg-white text-slate-900 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
+                    />
+                    <button
+                      type="button"
+                      disabled={buscandoCep || (form.cep || '').replace(/\D/g, '').length !== 8}
+                      onClick={() => void consultarCep(form.cep || '')}
+                      className="h-10 px-3 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium inline-flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      title="Buscar endereço pelo CEP (ViaCEP)"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      {buscandoCep ? '...' : 'Buscar'}
+                    </button>
+                  </div>
+                  {avisoCep && <span className="text-xs text-amber-600">{avisoCep}</span>}
+                </div>
                 <Input
                   label="Logradouro / Endereço"
                   value={form.endereco || ''}
@@ -639,12 +783,16 @@ function FormColaboradorConteudo({
                 <Input
                   label="Celular / WhatsApp"
                   value={form.celular || ''}
-                  onChange={(e) => setCampo('celular', e.target.value)}
+                  onChange={(e) => setCampo('celular', formatarTelefone(e.target.value))}
+                  inputMode="tel"
+                  placeholder="(00) 00000-0000"
                 />
                 <Input
                   label="Telefone Fixo"
                   value={form.telefone || ''}
-                  onChange={(e) => setCampo('telefone', e.target.value)}
+                  onChange={(e) => setCampo('telefone', formatarTelefone(e.target.value))}
+                  inputMode="tel"
+                  placeholder="(00) 0000-0000"
                 />
                 <Input
                   label="E-mail"

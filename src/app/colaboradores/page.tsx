@@ -45,6 +45,10 @@ function ColaboradoresConteudo() {
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
   const [filtroStatus, setFiltroStatus] = useState('TODOS');
+  const [filtroFilial, setFiltroFilial] = useState('TODOS');
+  const [filtroGrupo, setFiltroGrupo] = useState('TODOS');
+  const [filtroEquipe, setFiltroEquipe] = useState('TODOS');
+  const [filtroFuncao, setFiltroFuncao] = useState('TODOS');
   const [colunaOrdenada, setColunaOrdenada] = useState<CampoOrdenacao | null>(null);
   const [direcaoOrdenacao, setDirecaoOrdenacao] = useState<DirecaoOrdenacao>('asc');
   const [pagina, setPagina] = useState(1);
@@ -141,18 +145,56 @@ function ColaboradoresConteudo() {
     setColaboradorEditando(null);
   }
 
-  const filtrados = useMemo(() => {
-    return todos.filter((c) => {
-      if (!podeVerTodasFiliais) {
-        if (!c.matriz_filial || !filiaisPermitidas.includes(c.matriz_filial)) {
-          return false;
-        }
-      }
+  const colaboradoresNoEscopo = useMemo(() => {
+    if (podeVerTodasFiliais) return todos;
+    return todos.filter(
+      (c) => Boolean(c.matriz_filial && filiaisPermitidas.includes(c.matriz_filial))
+    );
+  }, [todos, podeVerTodasFiliais, filiaisPermitidas]);
 
+  const opcoesFiliais = useMemo(
+    () =>
+      [...new Set(colaboradoresNoEscopo.map((c) => c.matriz_filial?.trim()).filter(Boolean) as string[])]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [colaboradoresNoEscopo]
+  );
+
+  const opcoesGrupos = useMemo(
+    () =>
+      [...new Set(colaboradoresNoEscopo.map((c) => c.grupo?.trim()).filter(Boolean) as string[])]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [colaboradoresNoEscopo]
+  );
+
+  const opcoesEquipes = useMemo(
+    () =>
+      [...new Set(colaboradoresNoEscopo.map((c) => c.equipe?.trim()).filter(Boolean) as string[])]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [colaboradoresNoEscopo]
+  );
+
+  const opcoesFuncoes = useMemo(
+    () =>
+      [...new Set(colaboradoresNoEscopo.map((c) => c.funcao?.trim()).filter(Boolean) as string[])]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [colaboradoresNoEscopo]
+  );
+
+  const filtrados = useMemo(() => {
+    const termo = busca.toLowerCase().trim();
+    const termoDigitos = normalizarCpf(termo);
+
+    return colaboradoresNoEscopo.filter((c) => {
       const matchStatus =
         filtroStatus === 'TODOS' || normalizarStatus(c.status) === filtroStatus;
-      const termo = busca.toLowerCase().trim();
-      const termoDigitos = normalizarCpf(termo);
+      const matchFilial =
+        filtroFilial === 'TODOS' || c.matriz_filial?.trim() === filtroFilial;
+      const matchGrupo =
+        filtroGrupo === 'TODOS' || c.grupo?.trim() === filtroGrupo;
+      const matchEquipe =
+        filtroEquipe === 'TODOS' || c.equipe?.trim() === filtroEquipe;
+      const matchFuncao =
+        filtroFuncao === 'TODOS' || c.funcao?.trim() === filtroFuncao;
       const matchBusca =
         !termo ||
         c.nome.toLowerCase().includes(termo) ||
@@ -160,9 +202,34 @@ function ColaboradoresConteudo() {
         (termoDigitos.length > 0 && normalizarCpf(c.cpf).includes(termoDigitos)) ||
         c.registro?.toLowerCase().includes(termo);
 
-      return matchStatus && matchBusca;
+      return (
+        matchStatus &&
+        matchFilial &&
+        matchGrupo &&
+        matchEquipe &&
+        matchFuncao &&
+        matchBusca
+      );
     });
-  }, [todos, busca, filtroStatus, podeVerTodasFiliais, filiaisPermitidas]);
+  }, [
+    colaboradoresNoEscopo,
+    busca,
+    filtroStatus,
+    filtroFilial,
+    filtroGrupo,
+    filtroEquipe,
+    filtroFuncao,
+  ]);
+
+  function limparFiltros() {
+    setBusca('');
+    setFiltroStatus('TODOS');
+    setFiltroFilial('TODOS');
+    setFiltroGrupo('TODOS');
+    setFiltroEquipe('TODOS');
+    setFiltroFuncao('TODOS');
+    setPagina(1);
+  }
 
   function alternarOrdenacao(campo: CampoOrdenacao) {
     setPagina(1);
@@ -310,6 +377,31 @@ function ColaboradoresConteudo() {
             setFiltroStatus(v);
             setPagina(1);
           }}
+          filial={filtroFilial}
+          onFilialChange={(v) => {
+            setFiltroFilial(v);
+            setPagina(1);
+          }}
+          opcoesFiliais={opcoesFiliais}
+          grupo={filtroGrupo}
+          onGrupoChange={(v) => {
+            setFiltroGrupo(v);
+            setPagina(1);
+          }}
+          opcoesGrupos={opcoesGrupos}
+          equipe={filtroEquipe}
+          onEquipeChange={(v) => {
+            setFiltroEquipe(v);
+            setPagina(1);
+          }}
+          opcoesEquipes={opcoesEquipes}
+          funcao={filtroFuncao}
+          onFuncaoChange={(v) => {
+            setFiltroFuncao(v);
+            setPagina(1);
+          }}
+          opcoesFuncoes={opcoesFuncoes}
+          aoLimparFiltros={limparFiltros}
           totalFiltrados={filtrados.length}
           aoExportarExcel={lidarComExportacao}
         />

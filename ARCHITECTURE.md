@@ -37,6 +37,7 @@ Sistema interno de Gestão de Pessoas da **RS Florestal** para controle cadastra
   - `parametrosService.ts`: Leitura e gravação em `/configuracoes/parametros_rh` com cache em memória.
   - `excelService.ts`: Exportação `.xlsx` via `exceljs` omitindo colunas salariais/bancárias quando não há permissão financeira.
   - `impressaoFichaService.ts`: Geração de HTML A4 da Ficha Cadastral e disparo de impressão.
+  - `cepService.ts`: Consulta de endereço por CEP via API pública ViaCEP.
 - **`src/lib/` e `src/types/`**: Normalização e validação de CPF/status/PCD e formatadores de data/moeda (`src/lib/colaborador.ts`) e interfaces (`colaborador.ts`, `cargo.ts`, `usuario.ts`).
 - **`scripts/`** *(ignorado no `.gitignore`)*: Scripts locais de extração de `.xls` (`extrairPlanilhas.py`) e carga/migração no Firestore (`importarBackup.mjs`, `atualizarBaseSegura.mjs`, `migrarFinanceiro.mjs`).
 
@@ -96,12 +97,13 @@ Sistema interno de Gestão de Pessoas da **RS Florestal** para controle cadastra
 ## 4. Roadmap de Evolução (Checklist)
 
 - [ ] **Gestão de Usuários e Permissões (Admin)**: Tela administrativa para criar/editar perfis em `/usuarios/{uid}` (`role`, `ativo`, `filiais_permitidas`) sem depender do console do Firebase.
-- [ ] **Filtros Operacionais Avançados e UX de Cadastro**: Filtros por Unidade/Filial, Grupo Operacional, Equipe e Função (refletidos na listagem e na exportação); autopreenchimento de endereço por CEP; cálculo automático de experiência (45/90 dias); máscaras de telefone/PIS/CEP; suporte na UI às `variantes_por_filial` de cargos geradas na importação.
+- [x] **Filtros Operacionais Avançados e UX de Cadastro**: Filtros por Unidade/Filial, Grupo Operacional, Equipe e Função (refletidos na listagem e na exportação); autopreenchimento de endereço por CEP (ViaCEP); cálculo automático de experiência (45/90 dias); máscaras de telefone/PIS/CEP; suporte na UI às `variantes_por_filial` de cargos (`FiltrosColaboradores.tsx`, `colaboradores/page.tsx`, `FormColaboradorModal.tsx`, `cepService.ts`).
 - [ ] **Histórico / Linha do Tempo do Colaborador**: Registro auditável de movimentações (alterações de cargo, salário, filial/equipe, férias/afastamentos, autor e data).
 - [ ] **Alertas de Vencimentos Operacionais**: Expandir o motor de alertas do Dashboard para vencimento de CNH, exames ASO, treinamentos/certificados (NRs) e período concessivo de férias.
 - [ ] **Controle de Entrega de Uniformes e EPIs**: Registro de entregas (item, CA, quantidade, data) e emissão de Ficha de Entrega de EPI em PDF para assinatura.
-- [ ] **Cadastro de Dependentes e Dossiê Digital (Anexos)**: Aba de dependentes (contabilidade/eSocial) e upload de documentos digitalizados via Firebase Storage com regras de acesso por filial.
+- [ ] **Cadastro de Dependentes**: Aba de dependentes (nome, CPF, nascimento, parentesco) integrada à Ficha Cadastral PDF para contabilidade/eSocial.
 - [ ] **Indicadores Gerenciais no Dashboard**: Efetivo por unidade/equipe, turnover mensal (admissões × desligamentos), motivos de desligamento e resumo de massa salarial para gestão.
+- [ ] **Dossiê Digital / Anexos (Firebase Storage)** *(adiado por decisão atual — sem uso de Firebase Storage por enquanto)*.
 
 ### Ideias e Prioridades Adicionais (A definir)
 - *Espaço reservado para registrar as ideias e prioridades definidas pelo dono do projeto.*
