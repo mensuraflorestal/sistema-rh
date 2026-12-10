@@ -15,6 +15,8 @@ import {
   ShieldCheck,
   Search,
   CalendarClock,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { listarCargos } from '@/services/cargosService';
 import {
@@ -107,6 +109,8 @@ function FormColaboradorConteudo({
   const [erroFinanceiro, setErroFinanceiro] = useState(false);
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [avisoCep, setAvisoCep] = useState('');
+  const [novaNrNome, setNovaNrNome] = useState('');
+  const [novaNrValidade, setNovaNrValidade] = useState('');
   const [parametros, setParametros] = useState<Parametros>({ filiais: [], grupos: [], equipas: [] });
 
   useEffect(() => {
@@ -294,6 +298,24 @@ function FormColaboradorConteudo({
     }));
   }
 
+  function adicionarNr() {
+    const nomeLimpo = novaNrNome.trim().toUpperCase();
+    if (!nomeLimpo || !novaNrValidade) return;
+    setForm((prev) => ({
+      ...prev,
+      nrs: [...(prev.nrs || []), { nome: nomeLimpo, validade: novaNrValidade }],
+    }));
+    setNovaNrNome('');
+    setNovaNrValidade('');
+  }
+
+  function removerNr(indice: number) {
+    setForm((prev) => ({
+      ...prev,
+      nrs: (prev.nrs || []).filter((_, idx) => idx !== indice),
+    }));
+  }
+
   const cargoVinculado = Boolean(form.cargo_id);
 
   return (
@@ -332,7 +354,7 @@ function FormColaboradorConteudo({
             { id: 'documentos', rotulo: 'Documentos', icone: FileText },
             { id: 'endereco', rotulo: 'Endereço', icone: MapPin },
             { id: 'banco', rotulo: 'Bancário', icone: CreditCard },
-            { id: 'saude_epis', rotulo: 'Saúde & EPIs', icone: ShieldCheck },
+            { id: 'saude_epis', rotulo: 'Saúde, NRs & EPIs', icone: ShieldCheck },
           ].filter(({ id }) => id !== 'banco' || podeVerSalario).map(({ id, rotulo, icone: Icone }) => (
             <button
               type="button"
@@ -552,6 +574,12 @@ function FormColaboradorConteudo({
                   type="date"
                   value={form.fim_experiencia_2 || ''}
                   onChange={(e) => setCampo('fim_experiencia_2', e.target.value)}
+                />
+                <Input
+                  label="Limite de Férias (Período Concessivo)"
+                  type="date"
+                  value={form.limite_ferias || ''}
+                  onChange={(e) => setCampo('limite_ferias', e.target.value)}
                 />
                 <Input
                   label="Jornada de Trabalho"
@@ -840,6 +868,12 @@ function FormColaboradorConteudo({
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
+                    label="Vencimento do ASO (Exame Periódico)"
+                    type="date"
+                    value={form.vencimento_aso || ''}
+                    onChange={(e) => setCampo('vencimento_aso', e.target.value)}
+                  />
+                  <Input
                     label="Tipo Sanguíneo"
                     placeholder="Ex: A+, O+, B-"
                     value={form.tipo_sanguineo || ''}
@@ -849,6 +883,7 @@ function FormColaboradorConteudo({
                     label="Alergias Conhecidas"
                     value={form.alergia || ''}
                     onChange={(e) => setCampo('alergia', e.target.value)}
+                    className="sm:col-span-2"
                   />
                   <div className="flex flex-col gap-1 w-full sm:col-span-2">
                     <label className="text-sm font-medium text-slate-700">
@@ -877,6 +912,85 @@ function FormColaboradorConteudo({
                       onChange={(e) => setCampo('descricao_deficiencia', e.target.value)}
                       className="sm:col-span-2"
                     />
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-slate-200 space-y-3">
+                  <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    Certificados / Treinamentos (NRs)
+                  </h4>
+
+                  {podeEditar && (
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                      <div className="sm:col-span-6 flex flex-col gap-1">
+                        <label className="text-xs font-medium text-slate-600">Norma / Treinamento</label>
+                        <input
+                          type="text"
+                          list="sugestoes-nrs"
+                          value={novaNrNome}
+                          onChange={(e) => setNovaNrNome(e.target.value)}
+                          placeholder="Ex: NR-31, NR-12 (Motosserra)..."
+                          className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                        <datalist id="sugestoes-nrs">
+                          <option value="NR-06 (EPI)" />
+                          <option value="NR-11 (Operação de Máquinas)" />
+                          <option value="NR-12 (Motosserra / Roçadeira)" />
+                          <option value="NR-18 (Construção)" />
+                          <option value="NR-31 (Segurança Rural / Florestal)" />
+                          <option value="NR-35 (Trabalho em Altura)" />
+                        </datalist>
+                      </div>
+                      <div className="sm:col-span-4 flex flex-col gap-1">
+                        <label className="text-xs font-medium text-slate-600">Validade</label>
+                        <input
+                          type="date"
+                          value={novaNrValidade}
+                          onChange={(e) => setNovaNrValidade(e.target.value)}
+                          className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <Button
+                          type="button"
+                          onClick={adicionarNr}
+                          disabled={!novaNrNome.trim() || !novaNrValidade}
+                          className="w-full h-9 px-2 bg-slate-800 hover:bg-slate-900 text-xs"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {(form.nrs || []).length === 0 ? (
+                    <p className="text-xs text-slate-400">Nenhuma NR cadastrada para este colaborador.</p>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {(form.nrs || []).map((nr, idx) => (
+                        <li
+                          key={`${nr.nome}-${nr.validade}-${idx}`}
+                          className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs"
+                        >
+                          <div>
+                            <span className="font-semibold text-slate-800">{nr.nome}</span>
+                            <span className="text-slate-500 ml-2">
+                              Validade: {nr.validade.split('-').reverse().join('/')}
+                            </span>
+                          </div>
+                          {podeEditar && (
+                            <button
+                              type="button"
+                              onClick={() => removerNr(idx)}
+                              className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                              title="Remover NR"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
 

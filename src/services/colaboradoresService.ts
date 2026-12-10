@@ -171,6 +171,12 @@ export async function salvarColaborador(
   if (!colaboradorMesclado.cargo_id) {
     dadosParaFirestore.cargo_id = deleteField();
   }
+  if (!colaboradorMesclado.vencimento_aso) {
+    dadosParaFirestore.vencimento_aso = deleteField();
+  }
+  if (!colaboradorMesclado.limite_ferias) {
+    dadosParaFirestore.limite_ferias = deleteField();
+  }
   if (colaboradorMesclado.status === 'ATIVO') {
     dadosParaFirestore.data_demissao = deleteField();
     dadosParaFirestore.motivo_demissao = deleteField();

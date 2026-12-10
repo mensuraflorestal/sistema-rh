@@ -99,10 +99,10 @@ Sistema interno de Gestão de Pessoas da **RS Florestal** para controle cadastra
 - [ ] **Gestão de Usuários e Permissões (Admin)**: Tela administrativa para criar/editar perfis em `/usuarios/{uid}` (`role`, `ativo`, `filiais_permitidas`) sem depender do console do Firebase.
 - [x] **Filtros Operacionais Avançados e UX de Cadastro**: Filtros por Unidade/Filial, Grupo Operacional, Equipe e Função (refletidos na listagem e na exportação); autopreenchimento de endereço por CEP (ViaCEP); cálculo automático de experiência (45/90 dias); máscaras de telefone/PIS/CEP; suporte na UI às `variantes_por_filial` de cargos (`FiltrosColaboradores.tsx`, `colaboradores/page.tsx`, `FormColaboradorModal.tsx`, `cepService.ts`).
 - [ ] **Histórico / Linha do Tempo do Colaborador**: Registro auditável de movimentações (alterações de cargo, salário, filial/equipe, férias/afastamentos, autor e data).
-- [ ] **Alertas de Vencimentos Operacionais**: Expandir o motor de alertas do Dashboard para vencimento de CNH, exames ASO, treinamentos/certificados (NRs) e período concessivo de férias.
+- [x] **Alertas de Vencimentos Operacionais (ASO, Férias e NRs)**: Cadastro de `vencimento_aso`, `limite_ferias` e lista de certificados `nrs` no colaborador (formulário, ficha e PDF) com painel de alertas filtrável no Dashboard para itens vencidos ou a vencer em 30 dias (`colaborador.ts`, `FormColaboradorModal.tsx`, `ModalColaborador.tsx`, `impressaoFichaService.ts`, `page.tsx`).
 - [ ] **Controle de Entrega de Uniformes e EPIs**: Registro de entregas (item, CA, quantidade, data) e emissão de Ficha de Entrega de EPI em PDF para assinatura.
 - [ ] **Cadastro de Dependentes**: Aba de dependentes (nome, CPF, nascimento, parentesco) integrada à Ficha Cadastral PDF para contabilidade/eSocial.
-- [ ] **Indicadores Gerenciais no Dashboard**: Efetivo por unidade/equipe, turnover mensal (admissões × desligamentos), motivos de desligamento e resumo de massa salarial para gestão.
+- [x] **Indicadores Gerenciais no Dashboard**: Efetivo ativo por unidade/filial, movimentações dos últimos 6 meses (admissões × desligamentos) e top motivos de desligamento calculados em memória sem leituras extras no Firestore (`src/app/page.tsx`).
 - [ ] **Dossiê Digital / Anexos (Firebase Storage)** *(adiado por decisão atual — sem uso de Firebase Storage por enquanto)*.
 
 ### Ideias e Prioridades Adicionais (A definir)

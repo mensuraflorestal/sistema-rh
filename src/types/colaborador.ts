@@ -2,6 +2,11 @@ import type { StatusColaborador } from '@/lib/colaborador';
 
 export type { StatusColaborador };
 
+export interface CertificadoNR {
+  nome: string;
+  validade: string;
+}
+
 export interface Colaborador {
   id: string | number;
   nome: string;
@@ -23,6 +28,7 @@ export interface Colaborador {
   motivo_demissao?: string | null;
   fim_experiencia_1?: string | null;
   fim_experiencia_2?: string | null;
+  limite_ferias?: string | null;
 
   // Dados Pessoais & Família
   data_nascimento?: string;
@@ -71,7 +77,9 @@ export interface Colaborador {
   tipo_conta?: string;
   chave_pix?: string;
 
-  // Saúde & EPIs / Tamanhos
+  // Saúde, NRs & EPIs / Tamanhos
+  vencimento_aso?: string | null;
+  nrs?: CertificadoNR[];
   tipo_sanguineo?: string;
   alergia?: string;
   possui_deficiencia?: boolean | string;

@@ -319,7 +319,7 @@ export function imprimirFichaColaborador(
         </span>
       </div>
     </div>
-    <div class="grid grid-3" style="margin-top: 6px;">
+    <div class="grid grid-4" style="margin-top: 6px;">
       <div class="field">
         <span class="field-label">1º Término de Experiência</span>
         <span class="field-value">${fmtData(colaborador.fim_experiencia_1)}</span>
@@ -327,6 +327,10 @@ export function imprimirFichaColaborador(
       <div class="field">
         <span class="field-label">2º Término de Experiência</span>
         <span class="field-value">${fmtData(colaborador.fim_experiencia_2)}</span>
+      </div>
+      <div class="field">
+        <span class="field-label">Limite de Férias</span>
+        <span class="field-value">${fmtData(colaborador.limite_ferias)}</span>
       </div>
       <div class="field">
         <span class="field-label">Data de Desligamento</span>
@@ -411,8 +415,12 @@ export function imprimirFichaColaborador(
 
   <!-- SAÚDE & UNIFORMES -->
   <div class="section">
-    <div class="section-title">6. Saúde, PCD & Uniformes / EPIs</div>
-    <div class="grid grid-3">
+    <div class="section-title">6. Saúde, NRs, PCD & Uniformes / EPIs</div>
+    <div class="grid grid-4">
+      <div class="field">
+        <span class="field-label">Vencimento do ASO</span>
+        <span class="field-value">${fmtData(colaborador.vencimento_aso)}</span>
+      </div>
       <div class="field">
         <span class="field-label">Tipo Sanguíneo</span>
         <span class="field-value">${limpo(colaborador.tipo_sanguineo)}</span>
@@ -426,6 +434,20 @@ export function imprimirFichaColaborador(
         <span class="field-value">${normalizarPossuiDeficiencia(colaborador.possui_deficiencia) ? `Sim: ${colaborador.descricao_deficiencia ? textoOpcional(colaborador.descricao_deficiencia) : 'Não detalhada'}` : 'Não'}</span>
       </div>
     </div>
+    ${
+      (colaborador.nrs || []).length > 0
+        ? `
+    <div class="grid grid-1" style="margin-top: 6px;">
+      <div class="field">
+        <span class="field-label">Certificados / NRs</span>
+        <span class="field-value">${(colaborador.nrs || [])
+          .map((nr) => `${limpo(nr.nome)} (val. ${fmtData(nr.validade)})`)
+          .join(' • ')}</span>
+      </div>
+    </div>
+    `
+        : ''
+    }
     <div class="grid grid-4" style="margin-top: 6px;">
       <div class="field">
         <span class="field-label">Camiseta</span>

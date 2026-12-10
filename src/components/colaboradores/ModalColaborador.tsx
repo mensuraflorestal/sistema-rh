@@ -145,7 +145,7 @@ function ModalColaboradorConteudo({
             { id: 'documentos', rotulo: 'Documentos', icone: FileText },
             { id: 'endereco', rotulo: 'Endereço & Contato', icone: MapPin },
             { id: 'banco', rotulo: 'Bancário', icone: CreditCard },
-            { id: 'saude_epis', rotulo: 'Saúde & EPIs', icone: ShieldCheck },
+            { id: 'saude_epis', rotulo: 'Saúde, NRs & EPIs', icone: ShieldCheck },
           ].filter(({ id }) => id !== 'banco' || podeVerBanco).map(({ id, rotulo, icone: Icone }) => (
             <button
               key={id}
@@ -202,6 +202,10 @@ function ModalColaboradorConteudo({
               <div>
                 <span className="text-xs text-slate-500 block">Fim Exp. 2 (90d)</span>
                 <span className="font-medium text-slate-900">{formatarDataBR(colaborador.fim_experiencia_2)}</span>
+              </div>
+              <div>
+                <span className="text-xs text-slate-500 block">Limite de Férias</span>
+                <span className="font-medium text-slate-900">{formatarDataBR(colaborador.limite_ferias)}</span>
               </div>
               <div>
                 <span className="text-xs text-slate-500 block">Jornada</span>
@@ -398,10 +402,14 @@ function ModalColaboradorConteudo({
             <div className="space-y-4">
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 grid grid-cols-2 gap-4">
                 <div>
+                  <span className="text-xs text-slate-500 block">Vencimento do ASO</span>
+                  <span className="font-semibold text-slate-900">{formatarDataBR(colaborador.vencimento_aso)}</span>
+                </div>
+                <div>
                   <span className="text-xs text-slate-500 block">Tipo Sanguíneo</span>
                   <span className="font-bold text-red-700">{colaborador.tipo_sanguineo || '-'}</span>
                 </div>
-                <div>
+                <div className="col-span-2">
                   <span className="text-xs text-slate-500 block">Alergias</span>
                   <span className="font-medium text-slate-900">{colaborador.alergia || 'Nenhuma informada'}</span>
                 </div>
@@ -413,6 +421,31 @@ function ModalColaboradorConteudo({
                       : 'Não'}
                   </span>
                 </div>
+              </div>
+
+              <div>
+                <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+                  Certificados / Treinamentos (NRs)
+                </h4>
+                {(colaborador.nrs || []).length === 0 ? (
+                  <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-400">
+                    Nenhuma NR registrada.
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {(colaborador.nrs || []).map((nr, idx) => (
+                      <div
+                        key={`${nr.nome}-${nr.validade}-${idx}`}
+                        className="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                      >
+                        <span className="font-semibold text-slate-800">{nr.nome}</span>
+                        <span className="font-mono text-slate-600">
+                          Validade: {formatarDataBR(nr.validade)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div>
