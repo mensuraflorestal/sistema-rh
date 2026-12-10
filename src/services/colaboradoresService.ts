@@ -141,6 +141,7 @@ export async function salvarColaborador(
     throw new ErroCadastroColaborador('Selecione a Unidade / Filial do colaborador.');
   }
 
+  const agora = new Date().toISOString();
   const colaboradorMesclado: Colaborador = {
     ...existente,
     ...dados,
@@ -155,6 +156,8 @@ export async function salvarColaborador(
         : existente.possui_deficiencia
     ),
     cargo_id: (dados.cargo_id !== undefined ? dados.cargo_id : existente.cargo_id) || undefined,
+    criado_em: existente.criado_em || agora,
+    atualizado_em: agora,
   };
 
   // Campos financeiros (salário e dados bancários) nunca vão para o documento principal

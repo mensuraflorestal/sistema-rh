@@ -10,10 +10,10 @@ Guia técnico de referência rápida sobre a arquitetura, decisões que devem se
 Sistema interno de Gestão de Pessoas da **RS Florestal** para controle cadastral, contratual, documental, financeiro/bancário e de uniformes/EPIs do efetivo (~588 colaboradores distribuídos entre unidades/filiais), incluindo exportação para Excel e emissão de Ficha Cadastral A4 (impressão/PDF) para contabilidade.
 
 ### Stack Atual
-- **Frontend**: Next.js `16.4.0` em modo estático (`output: "export"` e `images.unoptimized: true` em `next.config.ts`), React `19.3.0`, TypeScript `5`.
+- **Frontend**: Next.js `16.5.1` em modo estático (`output: "export"` e `images.unoptimized: true` em `next.config.ts`), React `19.3.0`, TypeScript `5`.
 - **Estilização & Ícones**: Tailwind CSS `^4.3.3` (`@tailwindcss/postcss`, `@tailwindcss/turbopack`, `@import "tailwindcss"` em `src/app/globals.css`) e `lucide-react` `^1.52.0`.
-- **Backend / BaaS**: Firebase (`^9.14.0` no cliente) — Authentication (e-mail e senha), Cloud Firestore (`firestore.rules`) e Firebase Hosting servindo `out/` (`firebase.json`).
-- **Exportação & Impressão**: Planilhas `.xlsx` geradas no cliente via `xlsx` (`^0.18.5`) e Ficha Cadastral A4 via HTML/CSS com `window.print()`.
+- **Backend / BaaS**: Firebase (`^13.5.0` no cliente) — Authentication (e-mail e senha), Cloud Firestore (`firestore.rules`) e Firebase Hosting servindo `out/` (`firebase.json`).
+- **Exportação & Impressão**: Planilhas `.xlsx` geradas no cliente via `exceljs` (`^4.4.0`) com cabeçalho estilizado, filtro automático e formatação monetária; Ficha Cadastral A4 via HTML/CSS com `window.print()`.
 
 ### Mapa do Repositório
 - **`src/app/`**
@@ -24,6 +24,7 @@ Sistema interno de Gestão de Pessoas da **RS Florestal** para controle cadastra
   - `cargos/page.tsx`: Listagem, busca, criação e edição de cargos (`nome`, `cbo`, `jornada`, `salario_base`, `descricao`).
   - `parametros/page.tsx`: Manutenção das listas de preenchimento (`filiais`, `grupos`, `equipas`) em `configuracoes/parametros_rh`.
 - **`src/components/`**
+  - `auth/ProtectedRoute.tsx`: Guard unificado de sessão e permissão por perfil (`admin`, `rh_gestor`, `leitor`).
   - `colaboradores/`: `FiltrosColaboradores.tsx`, `TabelaColaboradores.tsx`, `StatusBadge.tsx`, `ModalColaborador.tsx` (drawer de visualização em 6 abas), `FormColaboradorModal.tsx` (modal de criação/edição em 6 abas) e `ModalStatusRapido.tsx` (alteração rápida de situação e desligamento).
   - `layout/Navbar.tsx` e `ui/` (`Button.tsx`, `Card.tsx`, `Input.tsx`).
 - **`src/contexts/AuthContext.tsx`**: Sessão global (`user`, `perfil`, `carregando`, `logout`, `temPermissao`, `temAcessoFilial`, `podeVerTodasFiliais`, `filiaisPermitidas`).
@@ -34,10 +35,9 @@ Sistema interno de Gestão de Pessoas da **RS Florestal** para controle cadastra
   - `financeiroService.ts`: Separação, leitura unitária ou em lotes (blocos de 25) e escrita em `/colaboradores/{id}/privado/financeiro`.
   - `cargosService.ts`: Listagem e gravação (`merge: true`) em `/cargos` com cache em memória.
   - `parametrosService.ts`: Leitura e gravação em `/configuracoes/parametros_rh` com cache em memória.
-  - `excelService.ts`: Exportação `.xlsx` omitindo colunas salariais/bancárias quando não há permissão financeira.
+  - `excelService.ts`: Exportação `.xlsx` via `exceljs` omitindo colunas salariais/bancárias quando não há permissão financeira.
   - `impressaoFichaService.ts`: Geração de HTML A4 da Ficha Cadastral e disparo de impressão.
-  - `dashboardService.ts`: Serviço auxiliar de métricas (atualmente não utilizado pelas páginas).
-- **`src/lib/` e `src/types/`**: Normalização e validação de CPF/status (`src/lib/colaborador.ts`) e interfaces (`colaborador.ts`, `cargo.ts`, `usuario.ts`).
+- **`src/lib/` e `src/types/`**: Normalização e validação de CPF/status/PCD e formatadores de data/moeda (`src/lib/colaborador.ts`) e interfaces (`colaborador.ts`, `cargo.ts`, `usuario.ts`).
 - **`scripts/`** *(ignorado no `.gitignore`)*: Scripts locais de extração de `.xls` (`extrairPlanilhas.py`) e carga/migração no Firestore (`importarBackup.mjs`, `atualizarBaseSegura.mjs`, `migrarFinanceiro.mjs`).
 
 ---
@@ -84,12 +84,12 @@ Sistema interno de Gestão de Pessoas da **RS Florestal** para controle cadastra
 - [ ] **Higiene de credenciais e dumps locais (LGPD)**: Migrar scripts de carga para `firebase-admin` (removendo `IMPORT_EMAIL`/`IMPORT_PASSWORD` em texto puro do `.env.local`) e proteger/remover backups locais com PII em `scripts/`.
 
 ### Dívida Técnica / Código Legado
-- [ ] **Corrigir ESLint quebrado (`npm run lint`)**: Alinhar `eslint-config-next` (`^14.2.35`) com Next.js 16 e ESLint 9 (`package.json`, `eslint.config.mjs`).
-- [ ] **Atualizar dependências defasadas/vulneráveis**: Atualizar `firebase` (`^9.14.0`) e avaliar substituição de `xlsx` (`^0.18.5`) por biblioteca mantida (ex.: `exceljs`) (`package.json`, `src/services/excelService.ts`).
-- [ ] **Remover código morto e resíduos de configuração**: Remover `src/services/dashboardService.ts` (não utilizado) e `tailwind.config.ts` vazio (resquício do Tailwind v3).
-- [ ] **Unificar proteção de rotas e navegação**: Padronizar guard de sessão/permissão com `useAuth`, eliminando uso direto de `monitorarSessao` e mistura de `window.location.replace` com `router.replace` (`src/app/**`).
-- [ ] **Centralizar formatadores e gravar metadados de auditoria**: Unificar `fmtData`, `fmtCPF` e formatação monetária em `src/lib/` e preencher `criado_em`/`atualizado_em` em `salvarColaborador` (`src/lib/colaborador.ts`, `src/services/colaboradoresService.ts`).
-- [ ] **Substituir `alert()` nativo**: Trocar `alert()` por feedback visual integrado na UI (`src/app/parametros/page.tsx`).
+- [x] **Corrigir ESLint quebrado (`npm run lint`)**: Atualizado `eslint-config-next` para `16.5.1` (alinhado ao `next` `16.5.1`), ignorado `scripts/**` em `eslint.config.mjs` e corrigidos os apontamentos de `react-hooks/set-state-in-effect` (React 19) (`package.json`, `eslint.config.mjs`).
+- [x] **Atualizar dependências defasadas/vulneráveis**: `firebase` atualizado para `^13.5.0` e `xlsx` substituído por `exceljs` (`^4.4.0`) com formatação de cabeçalho, filtro e moeda (`package.json`, `src/services/excelService.ts`).
+- [x] **Remover código morto e resíduos de configuração**: Removidos `src/services/dashboardService.ts`, `tailwind.config.ts` e `monitorarSessao` não utilizada.
+- [x] **Unificar proteção de rotas e navegação**: Criado `src/components/auth/ProtectedRoute.tsx` com `useAuth`, padronizado uso de `router.replace` em login e logout (`src/app/**`, `src/components/layout/Navbar.tsx`).
+- [x] **Centralizar formatadores e gravar metadados de auditoria**: Unificados `formatarDataBR`, `formatarMoedaBR` e `formatarCpf` em `src/lib/colaborador.ts` e preenchidos `criado_em`/`atualizado_em` em `salvarColaborador` (`src/lib/colaborador.ts`, `src/services/colaboradoresService.ts`).
+- [x] **Substituir `alert()` nativo**: Trocado por banner visual integrado de sucesso/erro (`src/app/parametros/page.tsx`).
 
 ---
 

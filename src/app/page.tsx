@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { listarColaboradores } from '@/services/colaboradoresService';
 import { Colaborador } from '@/types/colaborador';
+import { formatarDataBR } from '@/lib/colaborador';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { Navbar } from '@/components/layout/Navbar';
 import { Card } from '@/components/ui/Card';
 import { 
@@ -26,11 +27,17 @@ interface AlertaAniversario {
 }
 
 export default function HomePage() {
-  const router = useRouter();
+  return (
+    <ProtectedRoute>
+      <HomeConteudo />
+    </ProtectedRoute>
+  );
+}
+
+function HomeConteudo() {
   const {
     user,
     perfil,
-    carregando: authCarregando,
     filiaisPermitidas,
     podeVerTodasFiliais,
     temPermissao,
@@ -40,26 +47,8 @@ export default function HomePage() {
   const [carregandoDados, setCarregandoDados] = useState(true);
   const [erroCarga, setErroCarga] = useState('');
 
-  const [painel, setPainel] = useState({
-    total: 0,
-    ativos: 0,
-    ferias: 0,
-    afastados: 0,
-    inativos: 0,
-    expVencendo: [] as AlertaExperiencia[],
-    aniversariantes: [] as AlertaAniversario[],
-    nomeMesAtual: '',
-  });
-
-  // Proteção de rota centralizada via useAuth
   useEffect(() => {
-    if (authCarregando) return;
-
-    if (!user) {
-      router.replace('/login');
-      return;
-    }
-    if (!perfil) return;
+    if (!user || !perfil) return;
 
     let cancelado = false;
 
@@ -86,9 +75,9 @@ export default function HomePage() {
     return () => {
       cancelado = true;
     };
-  }, [user, perfil, authCarregando, router, filiaisPermitidas, podeVerTodasFiliais]);
+  }, [user, perfil, filiaisPermitidas, podeVerTodasFiliais]);
 
-  useEffect(() => {
+  const painel = useMemo(() => {
     const hoje = new Date();
     hoje.setHours(0, 0, 0, 0);
 
@@ -145,7 +134,7 @@ export default function HomePage() {
     aniversariantes.sort((a, b) => a.dia - b.dia);
     expVencendo.sort((a, b) => a.dias - b.dias);
 
-    setPainel({
+    return {
       total: colaboradores.length,
       ativos,
       ferias,
@@ -154,20 +143,10 @@ export default function HomePage() {
       expVencendo,
       aniversariantes,
       nomeMesAtual: nomeMesFormatado,
-    });
+    };
   }, [colaboradores]);
 
-  function formatarDataBR(dataIso: string) {
-    if (!dataIso) return '-';
-    const partes = dataIso.split('-');
-    if (partes.length === 3) {
-      const [a, m, d] = partes;
-      return `${d}/${m}/${a}`;
-    }
-    return dataIso;
-  }
-
-  if (authCarregando || (!user && !authCarregando) || (user && carregandoDados)) {
+  if (carregandoDados) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />

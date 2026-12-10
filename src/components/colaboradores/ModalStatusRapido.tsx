@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Colaborador } from '@/types/colaborador';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -20,21 +20,35 @@ export function ModalStatusRapido({
   aoFechar,
   aoConfirmar,
 }: ModalStatusRapidoProps) {
-  const [novoStatus, setNovoStatus] = useState<StatusColaborador>('INATIVO');
-  const [dataDemissao, setDataDemissao] = useState<string>('');
+  if (!aberto || !colaborador) return null;
+
+  return (
+    <ModalStatusRapidoConteudo
+      key={String(colaborador.id)}
+      colaborador={colaborador}
+      aoFechar={aoFechar}
+      aoConfirmar={aoConfirmar}
+    />
+  );
+}
+
+function ModalStatusRapidoConteudo({
+  colaborador,
+  aoFechar,
+  aoConfirmar,
+}: {
+  colaborador: Colaborador;
+  aoFechar: () => void;
+  aoConfirmar: (dadosAtualizados: Partial<Colaborador>) => Promise<void>;
+}) {
+  const [novoStatus, setNovoStatus] = useState<StatusColaborador>(() =>
+    normalizarStatus(colaborador.status)
+  );
+  const [dataDemissao, setDataDemissao] = useState<string>(
+    () => new Date().toISOString().split('T')[0]
+  );
   const [motivoDemissao, setMotivoDemissao] = useState<string>('SEM JUSTA CAUSA');
   const [salvando, setSalvando] = useState(false);
-
-  // Inicializa a data no momento da montagem/abertura no cliente
-  useEffect(() => {
-    if (aberto && colaborador) {
-      setDataDemissao(new Date().toISOString().split('T')[0]);
-      setNovoStatus(normalizarStatus(colaborador.status));
-      setMotivoDemissao('SEM JUSTA CAUSA');
-    }
-  }, [aberto, colaborador]);
-
-  if (!aberto || !colaborador) return null;
 
   const isDesligamento = novoStatus === 'INATIVO';
 

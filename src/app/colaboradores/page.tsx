@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
 import { listarColaboradores, salvarColaborador } from '@/services/colaboradoresService';
 import { Colaborador } from '@/types/colaborador';
 import { normalizarCpf, normalizarStatus } from '@/lib/colaborador';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { Navbar } from '@/components/layout/Navbar';
 import { FiltrosColaboradores } from '@/components/colaboradores/FiltrosColaboradores';
 import {
@@ -24,11 +24,17 @@ import { useAuth } from '@/contexts/AuthContext';
 const ITENS_POR_PAGINA = 15;
 
 export default function ColaboradoresPage() {
-  const router = useRouter();
+  return (
+    <ProtectedRoute>
+      <ColaboradoresConteudo />
+    </ProtectedRoute>
+  );
+}
+
+function ColaboradoresConteudo() {
   const {
     user,
     perfil,
-    carregando: authCarregando,
     temPermissao,
     podeVerTodasFiliais,
     filiaisPermitidas
@@ -69,15 +75,35 @@ export default function ColaboradoresPage() {
   }, [filiaisPermitidas, podeVerTodasFiliais]);
 
   useEffect(() => {
-    if (authCarregando) return;
-    if (!user) {
-      router.replace('/login');
-      return;
-    }
-    if (!perfil) return;
+    if (!user || !perfil) return;
 
-    sincronizarDados(false);
-  }, [user, perfil, authCarregando, router, sincronizarDados]);
+    let cancelado = false;
+
+    async function carregarInicial() {
+      try {
+        const dados = await listarColaboradores(false, filiaisPermitidas, podeVerTodasFiliais);
+        if (!cancelado) {
+          setTodos(dados);
+          setErroCarga('');
+          const agora = new Date();
+          setUltimaSinc(agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+        }
+      } catch (err) {
+        console.error('Erro ao sincronizar colaboradores:', err);
+        if (!cancelado) {
+          setErroCarga('Não foi possível carregar os colaboradores. Verifique sua conexão ou permissões e tente sincronizar novamente.');
+        }
+      } finally {
+        if (!cancelado) setCarregando(false);
+      }
+    }
+
+    carregarInicial();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [user, perfil, filiaisPermitidas, podeVerTodasFiliais]);
 
   useEffect(() => {
     const INTERVALO_MS = 60 * 60 * 1000;
@@ -139,6 +165,7 @@ export default function ColaboradoresPage() {
   }, [todos, busca, filtroStatus, podeVerTodasFiliais, filiaisPermitidas]);
 
   function alternarOrdenacao(campo: CampoOrdenacao) {
+    setPagina(1);
     if (colunaOrdenada === campo) {
       if (direcaoOrdenacao === 'asc') {
         setDirecaoOrdenacao('desc');
@@ -196,7 +223,7 @@ export default function ColaboradoresPage() {
       const financeiro = podeEditar
         ? await obterFinanceiroEmLote(ordenados.map((c) => c.id))
         : null;
-      exportarColaboradoresXLSX(ordenados, 'relatorio_rs_florestal', financeiro);
+      await exportarColaboradoresXLSX(ordenados, 'relatorio_rs_florestal', financeiro);
     } catch (err) {
       console.error('Erro ao exportar colaboradores:', err);
       setErroCarga('Não foi possível gerar a planilha. Verifique sua conexão ou permissões e tente novamente.');
@@ -225,23 +252,11 @@ export default function ColaboradoresPage() {
     setColabMudarStatus(null);
   }
 
-  useEffect(() => {
-    setPagina(1);
-  }, [busca, filtroStatus, colunaOrdenada, direcaoOrdenacao]);
-
   const totalPaginas = Math.ceil(ordenados.length / ITENS_POR_PAGINA);
   const itensExibidos = useMemo(() => {
     const inicio = (pagina - 1) * ITENS_POR_PAGINA;
     return ordenados.slice(inicio, inicio + ITENS_POR_PAGINA);
   }, [ordenados, pagina]);
-
-  if (authCarregando || !user) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -286,9 +301,15 @@ export default function ColaboradoresPage() {
 
         <FiltrosColaboradores
           busca={busca}
-          onBuscaChange={setBusca}
+          onBuscaChange={(v) => {
+            setBusca(v);
+            setPagina(1);
+          }}
           status={filtroStatus}
-          onStatusChange={setFiltroStatus}
+          onStatusChange={(v) => {
+            setFiltroStatus(v);
+            setPagina(1);
+          }}
           totalFiltrados={filtrados.length}
           aoExportarExcel={lidarComExportacao}
         />

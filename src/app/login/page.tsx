@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { loginComEmail, ErroAcessoNegado } from '@/services/authService';
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 
 export default function LoginPage() {
+  const router = useRouter();
   const { user, perfil, carregando: authCarregando } = useAuth();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -17,9 +19,9 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!authCarregando && user && perfil) {
-      window.location.replace('/');
+      router.replace('/');
     }
-  }, [user, perfil, authCarregando]);
+  }, [user, perfil, authCarregando, router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -28,7 +30,7 @@ export default function LoginPage() {
 
     try {
       await loginComEmail(email, senha);
-      window.location.replace('/');
+      router.replace('/');
     } catch (err) {
       if (err instanceof ErroAcessoNegado) {
         setErro(err.message);

@@ -2,7 +2,12 @@
 
 import { useState, useEffect } from 'react';
 import { Colaborador } from '@/types/colaborador';
-import { normalizarPossuiDeficiencia } from '@/lib/colaborador';
+import {
+  formatarCpf,
+  formatarDataBR,
+  formatarMoedaBR,
+  normalizarPossuiDeficiencia,
+} from '@/lib/colaborador';
 import { StatusBadge } from './StatusBadge';
 import {
   X,
@@ -12,8 +17,6 @@ import {
   MapPin,
   CreditCard,
   ShieldCheck,
-  Calendar,
-  DollarSign,
   Printer
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,22 +30,35 @@ interface ModalColaboradorProps {
   aoMudarStatus?: (colaborador: Colaborador) => void;
 }
 
-function fmtData(data?: string | null) {
-  if (!data) return '-';
-  const limpa = data.split('T')[0];
-  const [a, m, d] = limpa.split('-');
-  return a && m && d ? `${d}/${m}/${a}` : data;
-}
-
-function fmtCPF(cpf?: string) {
-  if (!cpf) return '-';
-  const c = cpf.replace(/\D/g, '');
-  return c.length === 11 ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : cpf;
-}
-
 type Aba = 'contrato' | 'pessoal' | 'documentos' | 'endereco' | 'banco' | 'saude_epis';
 
-export function ModalColaborador({ colaborador: colaboradorBase, aoFechar, aoEditar, aoMudarStatus }: ModalColaboradorProps) {
+export function ModalColaborador({ colaborador, aoFechar, aoEditar, aoMudarStatus }: ModalColaboradorProps) {
+  if (!colaborador) return null;
+
+  return (
+    <ModalColaboradorConteudo
+      key={String(colaborador.id)}
+      colaboradorBase={colaborador}
+      aoFechar={aoFechar}
+      aoEditar={aoEditar}
+      aoMudarStatus={aoMudarStatus}
+    />
+  );
+}
+
+interface ModalColaboradorConteudoProps {
+  colaboradorBase: Colaborador;
+  aoFechar: () => void;
+  aoEditar?: (colaborador: Colaborador) => void;
+  aoMudarStatus?: (colaborador: Colaborador) => void;
+}
+
+function ModalColaboradorConteudo({
+  colaboradorBase,
+  aoFechar,
+  aoEditar,
+  aoMudarStatus,
+}: ModalColaboradorConteudoProps) {
   const [abaAtiva, setAbaAtiva] = useState<Aba>('contrato');
   const [financeiro, setFinanceiro] = useState<DadosFinanceiros>({});
   const [erroFinanceiro, setErroFinanceiro] = useState(false);
@@ -61,23 +77,19 @@ export function ModalColaborador({ colaborador: colaboradorBase, aoFechar, aoEdi
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [aoFechar]);
 
-  const idColaborador = colaboradorBase ? String(colaboradorBase.id) : null;
-
-  // Ao trocar de colaborador, volta para a primeira aba e descarta o financeiro anterior
-  useEffect(() => {
-    setAbaAtiva('contrato');
-    setFinanceiro({});
-  }, [idColaborador]);
+  const idColaborador = String(colaboradorBase.id);
 
   // Recarrega também quando o cadastro é salvo (nova referência do colaborador)
   useEffect(() => {
-    setErroFinanceiro(false);
-    if (!idColaborador || !podeVerSalario) return;
+    if (!podeVerSalario) return;
 
     let cancelado = false;
     obterFinanceiro(idColaborador)
       .then((dados) => {
-        if (!cancelado) setFinanceiro(dados);
+        if (!cancelado) {
+          setErroFinanceiro(false);
+          setFinanceiro(dados);
+        }
       })
       .catch((err) => {
         console.error('Erro ao carregar dados financeiros:', err);
@@ -88,8 +100,6 @@ export function ModalColaborador({ colaborador: colaboradorBase, aoFechar, aoEdi
       cancelado = true;
     };
   }, [idColaborador, colaboradorBase, podeVerSalario]);
-
-  if (!colaboradorBase) return null;
 
   const colaborador: Colaborador = { ...colaboradorBase, ...financeiro };
 
@@ -173,11 +183,11 @@ export function ModalColaborador({ colaborador: colaboradorBase, aoFechar, aoEdi
               </div>
               <div>
                 <span className="text-xs text-slate-500 block">Admissão</span>
-                <span className="font-medium text-slate-900">{fmtData(colaborador.data_admissao)}</span>
+                <span className="font-medium text-slate-900">{formatarDataBR(colaborador.data_admissao)}</span>
               </div>
               <div>
                 <span className="text-xs text-slate-500 block">Demissão</span>
-                <span className="font-medium text-slate-900">{fmtData(colaborador.data_demissao)}</span>
+                <span className="font-medium text-slate-900">{formatarDataBR(colaborador.data_demissao)}</span>
               </div>
               {colaborador.motivo_demissao && (
                 <div className="col-span-2">
@@ -187,11 +197,11 @@ export function ModalColaborador({ colaborador: colaboradorBase, aoFechar, aoEdi
               )}
               <div>
                 <span className="text-xs text-slate-500 block">Fim Exp. 1 (45d)</span>
-                <span className="font-medium text-slate-900">{fmtData(colaborador.fim_experiencia_1)}</span>
+                <span className="font-medium text-slate-900">{formatarDataBR(colaborador.fim_experiencia_1)}</span>
               </div>
               <div>
                 <span className="text-xs text-slate-500 block">Fim Exp. 2 (90d)</span>
-                <span className="font-medium text-slate-900">{fmtData(colaborador.fim_experiencia_2)}</span>
+                <span className="font-medium text-slate-900">{formatarDataBR(colaborador.fim_experiencia_2)}</span>
               </div>
               <div>
                 <span className="text-xs text-slate-500 block">Jornada</span>
@@ -204,9 +214,7 @@ export function ModalColaborador({ colaborador: colaboradorBase, aoFechar, aoEdi
                     <span className="text-xs text-red-600">Não foi possível carregar</span>
                   ) : (
                     <span className="text-sm font-semibold text-emerald-700">
-                      {colaborador.salario
-                        ? colaborador.salario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-                        : '-'}
+                      {formatarMoedaBR(colaborador.salario)}
                     </span>
                   )
                 ) : (
@@ -222,7 +230,7 @@ export function ModalColaborador({ colaborador: colaboradorBase, aoFechar, aoEdi
             <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
               <div>
                 <span className="text-xs text-slate-500 block">Nascimento</span>
-                <span className="font-medium text-slate-900">{fmtData(colaborador.data_nascimento)}</span>
+                <span className="font-medium text-slate-900">{formatarDataBR(colaborador.data_nascimento)}</span>
               </div>
               <div>
                 <span className="text-xs text-slate-500 block">Sexo / Gênero</span>
@@ -265,7 +273,7 @@ export function ModalColaborador({ colaborador: colaboradorBase, aoFechar, aoEdi
             <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
               <div>
                 <span className="text-xs text-slate-500 block">CPF</span>
-                <span className="font-medium text-slate-900 font-mono">{fmtCPF(colaborador.cpf)}</span>
+                <span className="font-medium text-slate-900 font-mono">{formatarCpf(colaborador.cpf) || '-'}</span>
               </div>
               <div>
                 <span className="text-xs text-slate-500 block">PIS / PASEP</span>
@@ -279,7 +287,7 @@ export function ModalColaborador({ colaborador: colaboradorBase, aoFechar, aoEdi
               </div>
               <div>
                 <span className="text-xs text-slate-500 block">Expedição RG</span>
-                <span className="font-medium text-slate-900">{fmtData(colaborador.expedicao_rg)}</span>
+                <span className="font-medium text-slate-900">{formatarDataBR(colaborador.expedicao_rg)}</span>
               </div>
               <div>
                 <span className="text-xs text-slate-500 block">CTPS / Série</span>

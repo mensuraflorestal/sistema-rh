@@ -37,43 +37,54 @@ export function FormColaboradorModal({
   aoFechar,
   aoSalvar,
 }: FormProps) {
+  if (!aberto) return null;
+
+  return (
+    <FormColaboradorConteudo
+      key={colaboradorParaEditar ? String(colaboradorParaEditar.id) : 'novo'}
+      colaboradorParaEditar={colaboradorParaEditar}
+      aoFechar={aoFechar}
+      aoSalvar={aoSalvar}
+    />
+  );
+}
+
+function FormColaboradorConteudo({
+  colaboradorParaEditar,
+  aoFechar,
+  aoSalvar,
+}: Omit<FormProps, 'aberto'>) {
+  const { temPermissao, temAcessoFilial, podeVerTodasFiliais, filiaisPermitidas } = useAuth();
+  const podeVerSalario = temPermissao(['admin', 'rh_gestor']);
+  const podeEditar = temPermissao(['admin', 'rh_gestor']);
+
   const [salvando, setSalvando] = useState(false);
   const [abaAtiva, setAbaAtiva] = useState<AbaForm>('contrato');
-  const [form, setForm] = useState<Partial<Colaborador>>({});
+  const [form, setForm] = useState<Partial<Colaborador>>(() => {
+    if (colaboradorParaEditar) {
+      return {
+        ...colaboradorParaEditar,
+        status: normalizarStatus(colaboradorParaEditar.status),
+        cpf: formatarCpf(colaboradorParaEditar.cpf),
+        possui_deficiencia: normalizarPossuiDeficiencia(colaboradorParaEditar.possui_deficiencia),
+      };
+    }
+    return {
+      nome: '',
+      cpf: '',
+      status: 'ATIVO',
+      possui_deficiencia: false,
+      matriz_filial:
+        !podeVerTodasFiliais && filiaisPermitidas.length === 1 ? filiaisPermitidas[0] : '',
+      data_admissao: new Date().toISOString().split('T')[0],
+    };
+  });
   const [cargos, setCargos] = useState<Cargo[]>([]);
   const [erro, setErro] = useState('');
   const [erroFinanceiro, setErroFinanceiro] = useState(false);
   const [parametros, setParametros] = useState<Parametros>({ filiais: [], grupos: [], equipas: [] });
 
-  const { temPermissao, temAcessoFilial, podeVerTodasFiliais, filiaisPermitidas } = useAuth();
-  const podeVerSalario = temPermissao(['admin', 'rh_gestor']);
-  const podeEditar = temPermissao(['admin', 'rh_gestor']);
-
   useEffect(() => {
-    if (!aberto) return;
-    setErro('');
-    setErroFinanceiro(false);
-    setAbaAtiva('contrato');
-
-    if (colaboradorParaEditar) {
-      setForm({
-        ...colaboradorParaEditar,
-        status: normalizarStatus(colaboradorParaEditar.status),
-        cpf: formatarCpf(colaboradorParaEditar.cpf),
-        possui_deficiencia: normalizarPossuiDeficiencia(colaboradorParaEditar.possui_deficiencia),
-      });
-    } else {
-      setForm({
-        nome: '',
-        cpf: '',
-        status: 'ATIVO',
-        possui_deficiencia: false,
-        matriz_filial:
-          !podeVerTodasFiliais && filiaisPermitidas.length === 1 ? filiaisPermitidas[0] : '',
-        data_admissao: new Date().toISOString().split('T')[0],
-      });
-    }
-
     let cancelado = false;
 
     if (colaboradorParaEditar && podeVerSalario) {
@@ -115,9 +126,7 @@ export function FormColaboradorModal({
     return () => {
       cancelado = true;
     };
-  }, [colaboradorParaEditar, aberto]);
-
-  if (!aberto) return null;
+  }, [colaboradorParaEditar, podeVerSalario]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

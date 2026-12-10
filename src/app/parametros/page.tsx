@@ -1,40 +1,35 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { useAuth } from '@/contexts/AuthContext';
 import { obterParametros, salvarParametros, Parametros } from '@/services/parametrosService';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { Navbar } from '@/components/layout/Navbar';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Building2, Network, Users, Trash2, Plus, Save } from 'lucide-react';
+import { Building2, Network, Users, Trash2, Plus, Save, type LucideIcon } from 'lucide-react';
 
 type Categoria = keyof Parametros;
 
 export default function ParametrosPage() {
-  const router = useRouter();
-  const { user, perfil, carregando: authCarregando, temPermissao } = useAuth();
-  const podeAdministrar = temPermissao(['admin']);
+  return (
+    <ProtectedRoute
+      perfisPermitidos={['admin']}
+      mensagemRestricao="A gestão de Parâmetros do Sistema é restrita a usuários Administradores."
+    >
+      <ParametrosConteudo />
+    </ProtectedRoute>
+  );
+}
 
+function ParametrosConteudo() {
   const [parametros, setParametros] = useState<Parametros>({ filiais: [], grupos: [], equipas: [] });
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erroCarga, setErroCarga] = useState('');
+  const [feedback, setFeedback] = useState<{ tipo: 'sucesso' | 'erro'; texto: string } | null>(null);
   const [novoItem, setNovoItem] = useState<{ [key in Categoria]: string }>({ filiais: '', grupos: '', equipas: '' });
 
   useEffect(() => {
-    if (authCarregando) return;
-    if (!user) {
-      router.replace('/login');
-      return;
-    }
-    if (!perfil || !podeAdministrar) {
-      setCarregando(false);
-      return;
-    }
-
     let cancelado = false;
     obterParametros(true)
       .then((dados) => {
@@ -57,7 +52,7 @@ export default function ParametrosPage() {
     return () => {
       cancelado = true;
     };
-  }, [user, perfil, authCarregando, podeAdministrar, router]);
+  }, []);
 
   function adicionarItem(categoria: Categoria) {
     const valor = novoItem[categoria].trim().toUpperCase();
@@ -78,20 +73,20 @@ export default function ParametrosPage() {
   }
 
   async function handleSalvarGeral() {
-    if (!podeAdministrar) return;
     setSalvando(true);
+    setFeedback(null);
     try {
       await salvarParametros(parametros);
-      alert('Parâmetros guardados com sucesso!');
+      setFeedback({ tipo: 'sucesso', texto: 'Parâmetros salvos com sucesso.' });
     } catch (err) {
       console.error(err);
-      alert('Erro ao guardar os parâmetros.');
+      setFeedback({ tipo: 'erro', texto: 'Não foi possível salvar os parâmetros. Verifique sua conexão ou permissões.' });
     } finally {
       setSalvando(false);
     }
   }
 
-  if (authCarregando || !user || carregando) {
+  if (carregando) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
@@ -99,28 +94,7 @@ export default function ParametrosPage() {
     );
   }
 
-  if (!podeAdministrar) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col">
-        <Navbar />
-        <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-16">
-          <Card className="text-center space-y-4 py-10">
-            <h1 className="text-xl font-bold text-slate-800">Acesso Restrito</h1>
-            <p className="text-sm text-slate-500">
-              A gestão de Parâmetros do Sistema é restrita a usuários Administradores.
-            </p>
-            <div className="pt-2">
-              <Link href="/" className="inline-flex items-center px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700">
-                Voltar ao Painel
-              </Link>
-            </div>
-          </Card>
-        </main>
-      </div>
-    );
-  }
-
-  const paineis: { id: Categoria; titulo: string; icone: any; desc: string }[] = [
+  const paineis: { id: Categoria; titulo: string; icone: LucideIcon; desc: string }[] = [
     { id: 'filiais', titulo: 'Unidades / Filiais', icone: Building2, desc: 'Locais físicos da empresa.' },
     { id: 'grupos', titulo: 'Grupos Operacionais', icone: Network, desc: 'Divisão macro da operação.' },
     { id: 'equipas', titulo: 'Equipes', icone: Users, desc: 'Subdivisão de turmas em campo.' },
@@ -145,6 +119,19 @@ export default function ParametrosPage() {
         {erroCarga && (
           <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {erroCarga}
+          </div>
+        )}
+
+        {feedback && (
+          <div
+            role="status"
+            className={`rounded-lg border px-4 py-3 text-sm ${
+              feedback.tipo === 'sucesso'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-red-200 bg-red-50 text-red-700'
+            }`}
+          >
+            {feedback.texto}
           </div>
         )}
 

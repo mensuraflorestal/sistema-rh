@@ -16,6 +16,18 @@ export function formatarCpf(cpf?: string | null): string {
   return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-${digitos.slice(9)}`;
 }
 
+export function formatarDataBR(data?: string | null, fallback = '-'): string {
+  if (!data) return fallback;
+  const limpa = data.split('T')[0];
+  const [a, m, d] = limpa.split('-');
+  return a && m && d ? `${d}/${m}/${a}` : data;
+}
+
+export function formatarMoedaBR(val?: number | null, fallback = '-'): string {
+  if (val === undefined || val === null || Number.isNaN(val)) return fallback;
+  return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
 export function cpfValido(cpf?: string | null): boolean {
   const clean = normalizarCpf(cpf);
   if (clean.length !== 11 || /^(\d)\1{10}$/.test(clean)) return false;

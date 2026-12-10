@@ -1,6 +1,11 @@
 import { Colaborador } from '@/types/colaborador';
 import { DadosFinanceiros } from '@/services/financeiroService';
-import { normalizarPossuiDeficiencia } from '@/lib/colaborador';
+import {
+  formatarCpf,
+  formatarDataBR,
+  formatarMoedaBR,
+  normalizarPossuiDeficiencia,
+} from '@/lib/colaborador';
 
 function escaparHtml(valor: string): string {
   return valor
@@ -12,23 +17,15 @@ function escaparHtml(valor: string): string {
 }
 
 function fmtData(data?: string | null): string {
-  if (!data) return '-';
-  const limpa = data.split('T')[0];
-  const [a, m, d] = limpa.split('-');
-  return escaparHtml(a && m && d ? `${d}/${m}/${a}` : data);
+  return escaparHtml(formatarDataBR(data));
 }
 
 function fmtCPF(cpf?: string): string {
-  if (!cpf) return '-';
-  const c = cpf.replace(/\D/g, '');
-  return escaparHtml(
-    c.length === 11 ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : cpf
-  );
+  return escaparHtml(formatarCpf(cpf) || '-');
 }
 
 function fmtMoeda(val?: number | null): string {
-  if (val === undefined || val === null || isNaN(val)) return '-';
-  return escaparHtml(val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+  return escaparHtml(formatarMoedaBR(val));
 }
 
 function limpo(val: unknown): string {

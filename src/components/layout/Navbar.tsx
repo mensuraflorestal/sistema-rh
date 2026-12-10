@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import Image from 'next/image';
 
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { perfil, logout, temPermissao } = useAuth();
 
   const links = [
@@ -32,10 +33,10 @@ export function Navbar() {
   const lidarComLogout = async () => {
     try {
       await logout();
-      window.location.replace('/login');
+      router.replace('/login');
     } catch (err) {
       console.error('Erro ao encerrar sessão:', err);
-      window.location.replace('/login');
+      router.replace('/login');
     }
   };
 

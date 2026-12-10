@@ -1,11 +1,10 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { listarCargos, salvarCargo } from '@/services/cargosService';
 import { Cargo } from '@/types/cargo';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { Navbar } from '@/components/layout/Navbar';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -13,9 +12,18 @@ import { Button } from '@/components/ui/Button';
 import { Briefcase, Search, Plus, DollarSign, Clock, X } from 'lucide-react';
 
 export default function CargosPage() {
-  const router = useRouter();
-  const { user, perfil, carregando: authCarregando, temPermissao } = useAuth();
-  const podeVisualizar = temPermissao(['admin', 'rh_gestor']);
+  return (
+    <ProtectedRoute
+      perfisPermitidos={['admin', 'rh_gestor']}
+      mensagemRestricao="A Estrutura de Cargos está disponível apenas para perfis de Gestão de RH e Administração."
+    >
+      <CargosConteudo />
+    </ProtectedRoute>
+  );
+}
+
+function CargosConteudo() {
+  const { temPermissao } = useAuth();
   const podeGerenciar = temPermissao(['admin']);
 
   const [cargos, setCargos] = useState<Cargo[]>([]);
@@ -30,16 +38,6 @@ export default function CargosPage() {
   const [erroSalvar, setErroSalvar] = useState('');
 
   useEffect(() => {
-    if (authCarregando) return;
-    if (!user) {
-      router.replace('/login');
-      return;
-    }
-    if (!perfil || !podeVisualizar) {
-      setCarregando(false);
-      return;
-    }
-
     let cancelado = false;
     listarCargos()
       .then((dados) => {
@@ -55,7 +53,7 @@ export default function CargosPage() {
     return () => {
       cancelado = true;
     };
-  }, [user, perfil, authCarregando, podeVisualizar, router]);
+  }, []);
 
   const filtrados = useMemo(() => {
     const termo = busca.toLowerCase();
@@ -102,41 +100,14 @@ export default function CargosPage() {
       });
 
       setModalAberto(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Erro ao salvar cargo:', err);
-      setErroSalvar(err.message || 'Erro ao comunicar com a base de dados.');
+      setErroSalvar(
+        err instanceof Error ? err.message : 'Erro ao comunicar com a base de dados.'
+      );
     } finally {
       setSalvando(false);
     }
-  }
-
-  if (authCarregando || !user) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  if (!podeVisualizar) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col">
-        <Navbar />
-        <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-16">
-          <Card className="text-center space-y-4 py-10">
-            <h1 className="text-xl font-bold text-slate-800">Acesso Restrito</h1>
-            <p className="text-sm text-slate-500">
-              A Estrutura de Cargos está disponível apenas para perfis de Gestão de RH e Administração.
-            </p>
-            <div className="pt-2">
-              <Link href="/" className="inline-flex items-center px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700">
-                Voltar ao Painel
-              </Link>
-            </div>
-          </Card>
-        </main>
-      </div>
-    );
   }
 
   return (

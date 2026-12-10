@@ -101,9 +101,3 @@ export function monitorarSessaoComPerfil(
     }
   });
 }
-
-export function monitorarSessao(callback: (user: User | null) => void) {
-  return onAuthStateChanged(auth, (user) => {
-    callback(user);
-  });
-}
